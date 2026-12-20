@@ -1,0 +1,2954 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StockGuard — 스마트 매장 재고·물류 관제 플랫폼</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root {
+            --bg-app: #f1f5f9;
+            --bg-surface: #ffffff;
+            --bg-subtle: #f8fafc;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-light: #e2e8f0;
+            --border-mid: #cbd5e1;
+            --brand-primary: #2563eb;
+            --brand-primary-hover: #1d4ed8;
+            --brand-dark: #0f172a;
+            --success: #16a34a;
+            --success-bg: #dcfce7;
+            --success-text: #166534;
+            --warning: #dc2626;
+            --warning-bg: #fee2e2;
+            --warning-text: #991b1b;
+            --amber: #d97706;
+            --radius-lg: 12px;
+            --radius-md: 8px;
+            --radius-sm: 6px;
+            --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+            --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+            background-color: var(--bg-app);
+            color: var(--text-primary);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        header {
+            background-color: var(--brand-dark);
+            color: #fff;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .header-inner {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .brand-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
+            background: linear-gradient(135deg, #3b82f6, #10b981);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 16px;
+            color: #fff;
+            letter-spacing: -0.5px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.2px;
+        }
+
+        .brand-sub {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+
+        .header-pill {
+            font-size: 12px;
+            font-weight: 600;
+            color: #cbd5e1;
+            background-color: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 6px 12px;
+            border-radius: 999px;
+        }
+
+        main {
+            max-width: 1320px;
+            margin: 20px auto 36px;
+            padding: 0 20px;
+        }
+
+        .feature-guide {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        @media (max-width: 1120px) {
+            .feature-guide {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 640px) {
+            .feature-guide {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .guide-item {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            padding: 10px 12px;
+            box-shadow: var(--shadow-sm);
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 0.15s ease, transform 0.15s ease;
+        }
+
+        .guide-item:hover {
+            border-color: #93c5fd;
+            transform: translateY(-1px);
+        }
+
+        .guide-item.active {
+            border-color: var(--brand-primary);
+            background-color: #eff6ff;
+        }
+
+        .guide-step {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--brand-primary);
+            margin-bottom: 2px;
+        }
+
+        .guide-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .guide-desc {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 9px 16px;
+            border: 1px solid var(--border-mid);
+            background-color: var(--bg-surface);
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: var(--radius-sm);
+            box-shadow: var(--shadow-sm);
+            transition: all 0.15s ease;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-primary);
+            border-color: #94a3b8;
+        }
+
+        .tab-btn.active {
+            background-color: var(--brand-primary);
+            color: #fff;
+            border-color: var(--brand-primary);
+        }
+
+        .panel {
+            display: none;
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-lg);
+            padding: 22px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .panel.active {
+            display: block;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding-bottom: 14px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .panel-title {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .panel-subtitle {
+            margin: 2px 0 0;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        input, select, button {
+            padding: 8px 12px;
+            font-size: 14px;
+            border: 1px solid var(--border-mid);
+            border-radius: var(--radius-sm);
+            font-family: inherit;
+        }
+
+        input, select {
+            background-color: var(--bg-surface);
+            color: var(--text-primary);
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--brand-primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        button {
+            font-weight: 600;
+            transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+        }
+
+        button.primary {
+            background-color: var(--brand-primary);
+            color: #fff;
+            border-color: var(--brand-primary);
+            cursor: pointer;
+        }
+
+        button.primary:hover {
+            background-color: var(--brand-primary-hover);
+        }
+
+        button.secondary {
+            background-color: #f1f5f9;
+            color: var(--text-primary);
+            border-color: var(--border-mid);
+            cursor: pointer;
+        }
+
+        button.secondary:hover {
+            background-color: #e2e8f0;
+        }
+
+        button.success {
+            background-color: var(--success);
+            color: #fff;
+            border-color: var(--success);
+            cursor: pointer;
+        }
+
+        button.success:hover {
+            background-color: #15803d;
+        }
+
+        button.warning {
+            background-color: var(--amber);
+            color: #fff;
+            border-color: var(--amber);
+            cursor: pointer;
+        }
+
+        button.warning:hover {
+            background-color: #b45309;
+        }
+
+        button.danger {
+            background-color: var(--warning);
+            color: #fff;
+            border-color: var(--warning);
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            border-bottom: 1px solid var(--border-light);
+            padding: 11px 12px;
+            text-align: left;
+        }
+
+        th {
+            background-color: var(--bg-subtle);
+            color: var(--text-secondary);
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .empty {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 22px 14px;
+            font-size: 13px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+
+        .card {
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            background-color: var(--bg-subtle);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card h3 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .field {
+            margin-bottom: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .field label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        pre {
+            background-color: var(--brand-dark);
+            color: #f8fafc;
+            padding: 14px 16px;
+            border-radius: var(--radius-md);
+            overflow-x: auto;
+            font-size: 13px;
+            min-height: 84px;
+            margin: 0;
+            border: 1px solid #1e293b;
+        }
+
+        .map-toast {
+            display: none;
+            padding: 11px 14px;
+            border-radius: var(--radius-sm);
+            margin-bottom: 14px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .map-toast.show {
+            display: block;
+        }
+
+        .map-toast.success {
+            background-color: var(--success-bg);
+            border: 1px solid #86efac;
+            color: var(--success-text);
+        }
+
+        .map-toast.error {
+            background-color: var(--warning-bg);
+            border: 1px solid #fca5a5;
+            color: var(--warning-text);
+        }
+
+        .map-kpi-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .kpi-box {
+            border: 1px solid var(--border-light);
+            border-left: 4px solid var(--border-mid);
+            border-radius: var(--radius-md);
+            padding: 12px 14px;
+            background-color: var(--bg-surface);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .kpi-box.is-normal {
+            border-left-color: var(--success);
+        }
+
+        .kpi-box.is-warning {
+            border-left-color: var(--warning);
+        }
+
+        .kpi-box.is-accent {
+            border-left-color: var(--brand-primary);
+        }
+
+        .kpi-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .kpi-value {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+
+        .kpi-value.normal {
+            color: var(--success);
+        }
+
+        .kpi-value.warning {
+            color: var(--warning);
+        }
+
+        .kpi-value.accent {
+            color: var(--brand-primary);
+        }
+
+        .map-layout {
+            display: grid;
+            grid-template-columns: 1.6fr 1fr;
+            gap: 16px;
+            align-items: start;
+        }
+
+        @media (max-width: 960px) {
+            .map-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        #mapContainer {
+            width: 100%;
+            height: 580px;
+            border: 1px solid var(--border-mid);
+            border-radius: var(--radius-md);
+            z-index: 1;
+        }
+
+        .map-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .store-chip-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .store-chip {
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--border-mid);
+            background-color: var(--bg-surface);
+            color: var(--text-primary);
+            font-size: 13px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .store-chip.active {
+            background-color: var(--brand-dark);
+            color: #fff;
+            border-color: var(--brand-dark);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-dot.normal {
+            background-color: var(--success);
+        }
+
+        .status-dot.warning {
+            background-color: var(--warning);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .badge.normal {
+            background-color: var(--success-bg);
+            color: var(--success-text);
+        }
+
+        .badge.warning {
+            background-color: var(--warning-bg);
+            color: var(--warning-text);
+        }
+
+        .store-meta {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.65;
+            margin-top: 6px;
+        }
+
+        .low-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .low-item {
+            border: 1px solid #fecaca;
+            background-color: var(--bg-surface);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            margin-top: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .low-item-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .low-item-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .btn-sm {
+            padding: 6px 10px;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .rec-item {
+            border: 1px solid #bfdbfe;
+            background-color: #eff6ff;
+            border-radius: var(--radius-sm);
+            padding: 12px;
+            margin-top: 8px;
+            cursor: pointer;
+            transition: border-color 0.15s ease;
+        }
+
+        .rec-item:hover {
+            border-color: #60a5fa;
+        }
+
+        .rec-item-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+            font-size: 13px;
+            color: #1e3a8a;
+        }
+
+        .rec-item-body {
+            font-size: 12px;
+            color: var(--text-primary);
+            margin-top: 6px;
+            line-height: 1.55;
+        }
+
+        .rec-action-row {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #dbeafe;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .rec-qty-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .rec-qty-input {
+            width: 72px;
+            padding: 5px 8px;
+            font-size: 13px;
+        }
+
+        .store-marker-wrap {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform: translate(-50%, -14px);
+        }
+
+        .store-pin {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+            position: relative;
+        }
+
+        .store-pin.normal {
+            background-color: var(--success);
+        }
+
+        .store-pin.warning {
+            background-color: var(--warning);
+        }
+
+        .store-pin.warning::after {
+            content: "";
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            right: -5px;
+            bottom: -5px;
+            border-radius: 50%;
+            border: 3px solid #ef4444;
+            animation: pulse-ring 1.5s ease-out infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.8);
+                opacity: 0.9;
+            }
+            100% {
+                transform: scale(2.1);
+                opacity: 0;
+            }
+        }
+
+        .store-pin-label {
+            margin-top: 4px;
+            background-color: rgba(15, 23, 42, 0.92);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 4px;
+            white-space: nowrap;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+        }
+
+        .route-distance-badge {
+            background-color: var(--brand-primary-hover);
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 2px solid #fff;
+            white-space: nowrap;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            transform: translate(-50%, -50%);
+        }
+
+        .route-line-animated {
+            animation: dash-move 1.2s linear infinite;
+        }
+
+        @keyframes dash-move {
+            to {
+                stroke-dashoffset: -36;
+            }
+        }
+
+        .warehouse-layout {
+            display: grid;
+            grid-template-columns: 1.75fr 1fr;
+            gap: 16px;
+            align-items: start;
+        }
+
+        @media (max-width: 960px) {
+            .warehouse-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .warehouse-3d-shell {
+            position: relative;
+            width: 100%;
+            height: 580px;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            border: 1px solid #1e293b;
+            background: radial-gradient(circle at top, #1e293b 0%, #0b1120 100%);
+        }
+
+        #warehouse3dViewport {
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+
+        #warehouse3dViewport:active {
+            cursor: grabbing;
+        }
+
+        .warehouse-hud-top {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: var(--radius-sm);
+            background-color: rgba(15, 23, 42, 0.86);
+            border: 1px solid rgba(148, 163, 184, 0.3);
+            color: #f8fafc;
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+        .warehouse-hud-legend {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            display: flex;
+            gap: 10px;
+            padding: 7px 12px;
+            border-radius: var(--radius-sm);
+            background-color: rgba(15, 23, 42, 0.86);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: #e2e8f0;
+            font-size: 12px;
+            pointer-events: none;
+        }
+
+        .legend-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .legend-box {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            display: inline-block;
+        }
+
+        .warehouse-hud-bottom {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            padding: 7px 12px;
+            border-radius: var(--radius-sm);
+            background-color: rgba(15, 23, 42, 0.84);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: #cbd5e1;
+            font-size: 12px;
+            pointer-events: none;
+        }
+
+        .warehouse-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .w3d-stat-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .w3d-stat-cell {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-sm);
+            padding: 8px 10px;
+        }
+
+        .w3d-stat-label {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .w3d-stat-num {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-top: 2px;
+        }
+
+        .w3d-gauge-wrap {
+            margin-top: 12px;
+        }
+
+        .w3d-gauge-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .w3d-gauge-track {
+            width: 100%;
+            height: 10px;
+            background-color: var(--border-light);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .w3d-gauge-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.25s ease;
+        }
+
+        .w3d-action-box {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-light);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .w3d-action-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .w3d-item-list {
+            max-height: 230px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .w3d-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-light);
+            background-color: var(--bg-surface);
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .w3d-item-row:hover {
+            border-color: #93c5fd;
+            background-color: var(--bg-subtle);
+        }
+
+        .w3d-item-row.selected {
+            border-color: var(--brand-primary);
+            background-color: #eff6ff;
+        }
+
+        .w3d-item-row.low {
+            border-left: 4px solid var(--warning);
+        }
+
+        .w3d-item-row.normal {
+            border-left: 4px solid var(--success);
+        }
+
+        .warehouse-zone-legend {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .zone-pill {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-light);
+            background-color: var(--bg-subtle);
+            font-size: 13px;
+        }
+
+        .zone-pill-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+        }
+
+        .zone-color-bar {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-inner">
+            <div class="brand-wrap">
+                <div class="brand-logo">SG</div>
+                <div>
+                    <h1>StockGuard 재고·물류 관제 센터</h1>
+                    <div class="brand-sub">매장별 실시간 재고 · GIS 최단거리 이송 · 3D 디지털 트윈 선반</div>
+                </div>
+            </div>
+            <span class="header-pill">PostgreSQL · Spring Boot</span>
+        </div>
+    </header>
+
+    <main>
+        <div class="feature-guide">
+            <button type="button" class="guide-item active" data-guide="inventory" onclick="openTab('inventory', null)">
+                <div class="guide-step">01 · 재고 현황</div>
+                <div class="guide-title">실시간 재고</div>
+                <div class="guide-desc">총재고·예약·가용 수량 조회</div>
+            </button>
+            <button type="button" class="guide-item" data-guide="map" onclick="openTab('map', null)">
+                <div class="guide-step">02 · 위치 관제</div>
+                <div class="guide-title">지도 관제</div>
+                <div class="guide-desc">부족 매장 핀·최단거리 경로</div>
+            </button>
+            <button type="button" class="guide-item" data-guide="warehouse3d" onclick="openTab('warehouse3d', null)">
+                <div class="guide-step">03 · 공간 뷰어</div>
+                <div class="guide-title">3D 창고</div>
+                <div class="guide-desc">선반 박스 시각화·원클릭 처리</div>
+            </button>
+            <button type="button" class="guide-item" data-guide="actions" onclick="openTab('actions', null)">
+                <div class="guide-step">04 · 트랜잭션</div>
+                <div class="guide-title">재고 작업</div>
+                <div class="guide-desc">예약·매장 이동·반품 처리</div>
+            </button>
+            <button type="button" class="guide-item" data-guide="sales" onclick="openTab('sales', null)">
+                <div class="guide-step">05 · 실적 분석</div>
+                <div class="guide-title">매출 요약</div>
+                <div class="guide-desc">매장·카테고리별 월간 매출</div>
+            </button>
+            <button type="button" class="guide-item" data-guide="replenishment" onclick="openTab('replenishment', null)">
+                <div class="guide-step">06 · 수요 예측</div>
+                <div class="guide-title">발주 추천</div>
+                <div class="guide-desc">구매 패턴 기반 권장 발주량</div>
+            </button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="inventory" onclick="openTab('inventory', this)">실시간 재고</button>
+            <button class="tab-btn" data-tab="map" onclick="openTab('map', this)">지도 관제</button>
+            <button class="tab-btn" data-tab="warehouse3d" onclick="openTab('warehouse3d', this)">3D 창고</button>
+            <button class="tab-btn" data-tab="actions" onclick="openTab('actions', this)">재고 작업</button>
+            <button class="tab-btn" data-tab="sales" onclick="openTab('sales', this)">매출 요약</button>
+            <button class="tab-btn" data-tab="replenishment" onclick="openTab('replenishment', this)">발주 추천</button>
+        </div>
+
+        <section id="panel-inventory" class="panel active">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">실시간 매장 재고 조회</h2>
+                    <p class="panel-subtitle">매장별 총 재고, 장바구니 예약 수량, 실제 판매 가능 재고를 확인합니다.</p>
+                </div>
+            </div>
+            <div class="toolbar">
+                <input type="number" id="inventoryStoreId" placeholder="매장 ID (비우면 전체)">
+                <button class="primary" onclick="loadInventory()">재고 조회</button>
+            </div>
+            <div class="table-wrap">
+                <table id="inventoryTable">
+                    <thead>
+                        <tr>
+                            <th>매장 ID</th>
+                            <th>매장명</th>
+                            <th>상품 ID</th>
+                            <th>상품명</th>
+                            <th>카테고리</th>
+                            <th>총 재고</th>
+                            <th>예약 수량</th>
+                            <th>판매 가능</th>
+                            <th>수정 시각</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="9" class="empty">데이터를 불러오는 중입니다.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="panel-map" class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">매장 지도 관제 & 최단거리 재고 이송</h2>
+                    <p class="panel-subtitle">안전재고 미만 매장을 지도에서 확인하고, 가장 가까운 여유 매장에서 원클릭으로 이송합니다.</p>
+                </div>
+            </div>
+            <div class="toolbar">
+                <button class="primary" onclick="loadMapStatus(true)">지도 새로고침</button>
+                <button class="secondary" onclick="clearMapRoute()">경로 지우기</button>
+                <span style="font-size: 13px; color: var(--text-secondary);">초록 핀: 정상 매장 · 빨간 깜빡임 핀: 안전재고 미만 매장</span>
+            </div>
+
+            <div id="mapToast" class="map-toast"></div>
+
+            <div class="map-kpi-row">
+                <div class="kpi-box is-accent">
+                    <div class="kpi-label">운영 매장 수</div>
+                    <div class="kpi-value" id="kpiTotalStores">-</div>
+                </div>
+                <div class="kpi-box is-normal">
+                    <div class="kpi-label">정상 매장</div>
+                    <div class="kpi-value normal" id="kpiNormalStores">-</div>
+                </div>
+                <div class="kpi-box is-warning">
+                    <div class="kpi-label">재고 부족 경고 매장</div>
+                    <div class="kpi-value warning" id="kpiWarningStores">-</div>
+                </div>
+                <div class="kpi-box is-warning">
+                    <div class="kpi-label">안전재고 미만 품목 합계</div>
+                    <div class="kpi-value warning" id="kpiTotalLowItems">-</div>
+                </div>
+            </div>
+
+            <div class="map-layout">
+                <div id="mapContainer"></div>
+                <div class="map-sidebar">
+                    <div class="card">
+                        <h3>매장 목록</h3>
+                        <div class="store-chip-list" id="mapStoreChips"></div>
+                    </div>
+                    <div class="card" id="mapStoreDetail">
+                        <h3>매장 상세 현황</h3>
+                        <div class="empty">지도 핀 또는 위 매장 버튼을 클릭하세요.</div>
+                    </div>
+                    <div class="card" id="mapTransferRec">
+                        <h3>최단거리 이송 추천 경로</h3>
+                        <div class="empty">부족 품목의 "최단거리 경로 보기" 버튼을 누르면 추천 출발 매장과 원클릭 이송 버튼이 표시됩니다.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="panel-warehouse3d" class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">3D 디지털 트윈 창고 뷰어</h2>
+                    <p class="panel-subtitle">카테고리별 3D 선반에서 재고 높이와 경보 상태를 직관적으로 보고 즉시 예약·보충합니다.</p>
+                </div>
+            </div>
+            <div class="toolbar">
+                <label for="warehouseStoreSelect" style="font-size: 13px; font-weight: 700; color: var(--text-secondary);">관제 매장:</label>
+                <select id="warehouseStoreSelect" onchange="loadWarehouse3d()">
+                    <option value="1">1 - 강남1호점</option>
+                    <option value="2">2 - 홍대2호점</option>
+                    <option value="3">3 - 성수3호점</option>
+                    <option value="4">4 - 중앙물류센터</option>
+                </select>
+                <button class="primary" onclick="loadWarehouse3d()">3D 데이터 새로고침</button>
+                <button class="secondary" onclick="setWarehouseCamera('default')">기본 시점</button>
+                <button class="secondary" onclick="setWarehouseCamera('top')">탑뷰 (위에서)</button>
+                <button class="secondary" id="btnAutoRotate3d" onclick="toggleWarehouseAutoRotate()">자동 회전: OFF</button>
+            </div>
+
+            <div id="w3dToast" class="map-toast"></div>
+
+            <div class="map-kpi-row">
+                <div class="kpi-box is-accent">
+                    <div class="kpi-label">선택 매장</div>
+                    <div class="kpi-value accent" id="w3dStoreName">-</div>
+                </div>
+                <div class="kpi-box">
+                    <div class="kpi-label">보유 상품 수</div>
+                    <div class="kpi-value" id="w3dTotalProducts">-</div>
+                </div>
+                <div class="kpi-box is-warning">
+                    <div class="kpi-label">안전재고 미만</div>
+                    <div class="kpi-value warning" id="w3dLowCount">-</div>
+                </div>
+                <div class="kpi-box is-normal">
+                    <div class="kpi-label">가용 / 예약 재고</div>
+                    <div class="kpi-value normal" id="w3dStockSummary">-</div>
+                </div>
+            </div>
+
+            <div class="warehouse-layout">
+                <div class="warehouse-3d-shell">
+                    <div id="warehouse3dViewport"></div>
+                    <div class="warehouse-hud-top">
+                        <span id="w3dHudTitle">3D 디지털 트윈 창고 준비 중...</span>
+                    </div>
+                    <div class="warehouse-hud-legend">
+                        <span class="legend-chip"><span class="legend-box" style="background:#22c55e;"></span>가용 재고</span>
+                        <span class="legend-chip"><span class="legend-box" style="background:#facc15;"></span>예약 재고</span>
+                        <span class="legend-chip"><span class="legend-box" style="background:#ef4444;"></span>안전재고 미만</span>
+                    </div>
+                    <div class="warehouse-hud-bottom">
+                        박스 클릭: 상세 조회 · 좌클릭 드래그: 360도 회전 · 휠: 확대/축소
+                    </div>
+                </div>
+
+                <div class="warehouse-sidebar">
+                    <div class="card" id="w3dSelectedDetail">
+                        <h3>선택된 상품 상세</h3>
+                        <div class="empty">3D 선반 위의 상품 박스를 클릭하면 실시간 재고 상세 정보와 원클릭 작업 버튼이 표시됩니다.</div>
+                    </div>
+                    <div class="card">
+                        <h3>매장 품목 빠른 선택</h3>
+                        <div class="w3d-item-list" id="w3dItemList">
+                            <div class="empty">데이터를 불러오는 중...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="warehouse-zone-legend">
+                <div class="zone-pill">
+                    <span class="zone-pill-left"><span class="zone-color-bar" style="background:#38bdf8;"></span>ZONE A · 주류/음료</span>
+                    <span id="w3dZoneCount1">4개 품목</span>
+                </div>
+                <div class="zone-pill">
+                    <span class="zone-pill-left"><span class="zone-color-bar" style="background:#a78bfa;"></span>ZONE B · 생활용품</span>
+                    <span id="w3dZoneCount2">4개 품목</span>
+                </div>
+                <div class="zone-pill">
+                    <span class="zone-pill-left"><span class="zone-color-bar" style="background:#fb923c;"></span>ZONE C · 간편식품</span>
+                    <span id="w3dZoneCount3">3개 품목</span>
+                </div>
+                <div class="zone-pill">
+                    <span class="zone-pill-left"><span class="zone-color-bar" style="background:#34d399;"></span>ZONE D · 문구/리빙</span>
+                    <span id="w3dZoneCount4">2개 품목</span>
+                </div>
+            </div>
+        </section>
+
+        <section id="panel-actions" class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">재고 트랜잭션 작업</h2>
+                    <p class="panel-subtitle">장바구니 재고 예약·만료 해제, 매장 간 재고 이동, 반품 처리를 실행합니다.</p>
+                </div>
+            </div>
+            <div class="grid">
+                <div class="card">
+                    <h3>장바구니 재고 예약</h3>
+                    <div class="field">
+                        <label>사용자 ID (userId)</label>
+                        <input type="number" id="resUserId" value="1">
+                    </div>
+                    <div class="field">
+                        <label>매장 ID (storeId)</label>
+                        <input type="number" id="resStoreId" value="1">
+                    </div>
+                    <div class="field">
+                        <label>상품 ID (productId)</label>
+                        <input type="number" id="resProductId" value="1">
+                    </div>
+                    <div class="field">
+                        <label>예약 수량 (reserveQty)</label>
+                        <input type="number" id="resQty" value="1">
+                    </div>
+                    <div class="field">
+                        <label>유지 시간 분 (ttlMinutes)</label>
+                        <input type="number" id="resTtl" value="15">
+                    </div>
+                    <div class="card-actions">
+                        <button class="primary" onclick="submitReserve()">예약 실행</button>
+                        <button class="secondary" onclick="submitExpire()">만료 예약 일괄 해제</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>매장 간 재고 이동</h3>
+                    <div class="field">
+                        <label>출발 매장 ID (fromStoreId)</label>
+                        <input type="number" id="trFromStoreId" value="1">
+                    </div>
+                    <div class="field">
+                        <label>도착 매장 ID (toStoreId)</label>
+                        <input type="number" id="trToStoreId" value="2">
+                    </div>
+                    <div class="field">
+                        <label>상품 ID (productId)</label>
+                        <input type="number" id="trProductId" value="1">
+                    </div>
+                    <div class="field">
+                        <label>이동 수량 (transferQty)</label>
+                        <input type="number" id="trQty" value="1">
+                    </div>
+                    <div class="field">
+                        <label>메모 (memo)</label>
+                        <input type="text" id="trMemo" value="재고 균형 이동">
+                    </div>
+                    <div class="card-actions">
+                        <button class="primary" onclick="submitTransfer()">재고 이동 실행</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>반품 처리</h3>
+                    <div class="field">
+                        <label>주문 상세 ID (orderItemId)</label>
+                        <input type="number" id="retOrderItemId" value="1">
+                    </div>
+                    <div class="field">
+                        <label>반품 수량 (returnQty)</label>
+                        <input type="number" id="retQty" value="1">
+                    </div>
+                    <div class="field">
+                        <label>반품 사유 (reason)</label>
+                        <input type="text" id="retReason" value="단순 변심">
+                    </div>
+                    <div class="card-actions">
+                        <button class="primary" onclick="submitReturn()">반품 실행</button>
+                    </div>
+                </div>
+            </div>
+
+            <h3>처리 결과</h3>
+            <pre id="actionResult">작업을 실행하면 서버 응답이 여기에 표시됩니다.</pre>
+        </section>
+
+        <section id="panel-sales" class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">매장·카테고리별 매출 요약</h2>
+                    <p class="panel-subtitle">결제 완료 및 부분 반품 반영 기준 주문 건수, 판매 수량, 총 매출액을 집계합니다.</p>
+                </div>
+            </div>
+            <div class="toolbar">
+                <button class="primary" onclick="loadSales()">매출 새로고침</button>
+            </div>
+            <div class="table-wrap">
+                <table id="salesTable">
+                    <thead>
+                        <tr>
+                            <th>매장 ID</th>
+                            <th>매장명</th>
+                            <th>카테고리</th>
+                            <th>매출 월</th>
+                            <th>주문 건수</th>
+                            <th>판매 수량</th>
+                            <th>총 매출액</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="7" class="empty">매출 새로고침을 눌러주세요.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="panel-replenishment" class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">구매 패턴 기반 발주 추천</h2>
+                    <p class="panel-subtitle">과거 주문 이력의 요일·성별 구매 패턴과 안전재고를 비교해 권장 발주량을 산출합니다.</p>
+                </div>
+            </div>
+            <div class="toolbar">
+                <input type="number" id="repLookbackDays" value="90" placeholder="조회 일수">
+                <input type="number" id="repDayOfWeek" placeholder="요일 번호 (선택)">
+                <button class="primary" onclick="loadReplenishment()">발주 추천 조회</button>
+            </div>
+            <div class="table-wrap">
+                <table id="replenishmentTable">
+                    <thead></thead>
+                    <tbody>
+                        <tr><td class="empty">발주 추천 조회를 눌러주세요.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        const API = {
+            inventory: '/api/analytics/inventory',
+            sales: '/api/analytics/sales',
+            replenishment: '/api/analytics/replenishment',
+            mapStatus: '/api/analytics/map-status',
+            nearestTransfer: '/api/analytics/nearest-transfer',
+            warehouse3d: '/api/analytics/warehouse-3d',
+            cartReserve: '/api/cart-reservations',
+            cartExpire: '/api/cart-reservations/expire',
+            transfer: '/api/stock-transfers',
+            returns: '/api/returns'
+        };
+
+        let storeMap = null;
+        let markerLayer = null;
+        let routeLayer = null;
+        let cachedMapStores = [];
+        let selectedMapStoreId = null;
+
+        let scene3d = null;
+        let camera3d = null;
+        let renderer3d = null;
+        let controls3d = null;
+        let stockLayer3d = null;
+        let selectionHighlight3d = null;
+        let clickableMeshes3d = [];
+        let warningBeacons3d = [];
+        let slotPositionByProductId = {};
+        let selected3dProductId = null;
+        let is3dLoopRunning = false;
+        let is3dAutoRotate = false;
+        let cachedWarehouseData = null;
+        let pointerDownPos3d = { x: 0, y: 0 };
+
+        const RACK_ZONES = [
+            { categoryId: 1, code: 'ZONE A', label: '주류/음료', x: -5.8, z: -4.2, color: 0x38bdf8, hex: '#38bdf8' },
+            { categoryId: 2, code: 'ZONE B', label: '생활용품', x: 5.8, z: -4.2, color: 0xa78bfa, hex: '#a78bfa' },
+            { categoryId: 3, code: 'ZONE C', label: '간편식품', x: -5.8, z: 4.2, color: 0xfb923c, hex: '#fb923c' },
+            { categoryId: 4, code: 'ZONE D', label: '문구/리빙', x: 5.8, z: 4.2, color: 0x34d399, hex: '#34d399' }
+        ];
+        const SLOT_X_OFFSETS = [-3.0, -1.0, 1.0, 3.0];
+
+        function escapeHtml(text) {
+            return String(text === null || text === undefined ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showMapToast(type, message) {
+            const toast = document.getElementById('mapToast');
+            toast.className = 'map-toast show ' + type;
+            toast.textContent = message;
+        }
+
+        function showWarehouseToast(type, message) {
+            const toast = document.getElementById('w3dToast');
+            toast.className = 'map-toast show ' + type;
+            toast.textContent = message;
+        }
+
+        function openTab(name, btn) {
+            document.querySelectorAll('.panel').forEach(function(el) {
+                el.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(function(el) {
+                el.classList.remove('active');
+            });
+            document.querySelectorAll('.guide-item').forEach(function(el) {
+                el.classList.remove('active');
+            });
+
+            document.getElementById('panel-' + name).classList.add('active');
+
+            const tabBtn = btn || document.querySelector('.tab-btn[data-tab="' + name + '"]');
+            if (tabBtn) {
+                tabBtn.classList.add('active');
+            }
+            const guideBtn = document.querySelector('.guide-item[data-guide="' + name + '"]');
+            if (guideBtn) {
+                guideBtn.classList.add('active');
+            }
+
+            if (name === 'inventory') {
+                loadInventory();
+            } else if (name === 'map') {
+                initAndLoadMap();
+            } else if (name === 'warehouse3d') {
+                initAndLoadWarehouse3d();
+            } else if (name === 'sales') {
+                loadSales();
+            } else if (name === 'replenishment') {
+                loadReplenishment();
+            }
+        }
+
+        function openStoreIn3dWarehouse(storeId) {
+            const selectEl = document.getElementById('warehouseStoreSelect');
+            if (selectEl) {
+                selectEl.value = String(storeId);
+            }
+            selected3dProductId = null;
+            openTab('warehouse3d', null);
+        }
+
+        function createSignTexture(code, title, accentHex) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = accentHex;
+            ctx.lineWidth = 8;
+            ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+
+            ctx.fillStyle = accentHex;
+            ctx.fillRect(0, 0, 20, canvas.height);
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = 'bold 26px "Malgun Gothic", sans-serif';
+            ctx.fillText(code, 38, 44);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 46px "Malgun Gothic", sans-serif';
+            ctx.fillText(title, 38, 100);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function createFloorLabelTexture(text) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 96;
+            const ctx = canvas.getContext('2d');
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
+            ctx.font = 'bold 34px "Malgun Gothic", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function createSlotTagTexture(productName, availableQty, isLow) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 96;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = isLow ? 'rgba(127, 29, 29, 0.92)' : 'rgba(15, 23, 42, 0.92)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.strokeStyle = isLow ? '#ef4444' : '#38bdf8';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
+
+            const shortName = productName.length > 10 ? (productName.slice(0, 9) + '..') : productName;
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 24px "Malgun Gothic", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(shortName, canvas.width / 2, 38);
+
+            ctx.fillStyle = isLow ? '#fca5a5' : '#86efac';
+            ctx.font = 'bold 26px "Malgun Gothic", sans-serif';
+            ctx.fillText('가용 ' + availableQty + '개', canvas.width / 2, 76);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function buildWarehouseRack(zone) {
+            const group = new THREE.Group();
+            group.position.set(zone.x, 0, zone.z);
+
+            const rackWidth = 8.8;
+            const rackDepth = 2.6;
+            const rackHeight = 4.3;
+
+            const frameMat = new THREE.MeshStandardMaterial({
+                color: 0x334155,
+                metalness: 0.55,
+                roughness: 0.35
+            });
+            const deckMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                metalness: 0.25,
+                roughness: 0.7
+            });
+            const slotPadMat = new THREE.MeshStandardMaterial({
+                color: 0x0f172a,
+                metalness: 0.2,
+                roughness: 0.8
+            });
+            const ledMat = new THREE.MeshStandardMaterial({
+                color: zone.color,
+                emissive: zone.color,
+                emissiveIntensity: 0.85
+            });
+
+            const postGeo = new THREE.BoxGeometry(0.18, rackHeight, 0.18);
+            const postCoords = [
+                [-rackWidth / 2 + 0.1, rackHeight / 2, -rackDepth / 2 + 0.1],
+                [rackWidth / 2 - 0.1, rackHeight / 2, -rackDepth / 2 + 0.1],
+                [-rackWidth / 2 + 0.1, rackHeight / 2, rackDepth / 2 - 0.1],
+                [rackWidth / 2 - 0.1, rackHeight / 2, rackDepth / 2 - 0.1]
+            ];
+            postCoords.forEach(function(c) {
+                const post = new THREE.Mesh(postGeo, frameMat);
+                post.position.set(c[0], c[1], c[2]);
+                post.castShadow = true;
+                post.receiveShadow = true;
+                group.add(post);
+            });
+
+            const baseDeck = new THREE.Mesh(new THREE.BoxGeometry(rackWidth, 0.24, rackDepth), deckMat);
+            baseDeck.position.set(0, 0.22, 0);
+            baseDeck.receiveShadow = true;
+            baseDeck.castShadow = true;
+            group.add(baseDeck);
+
+            const topBeamFront = new THREE.Mesh(new THREE.BoxGeometry(rackWidth, 0.18, 0.16), frameMat);
+            topBeamFront.position.set(0, rackHeight - 0.12, rackDepth / 2 - 0.1);
+            group.add(topBeamFront);
+
+            const topBeamBack = new THREE.Mesh(new THREE.BoxGeometry(rackWidth, 0.18, 0.16), frameMat);
+            topBeamBack.position.set(0, rackHeight - 0.12, -rackDepth / 2 + 0.1);
+            group.add(topBeamBack);
+
+            const sideBeamGeo = new THREE.BoxGeometry(0.14, 0.16, rackDepth);
+            const leftSideBeam = new THREE.Mesh(sideBeamGeo, frameMat);
+            leftSideBeam.position.set(-rackWidth / 2 + 0.1, rackHeight - 0.12, 0);
+            group.add(leftSideBeam);
+
+            const rightSideBeam = new THREE.Mesh(sideBeamGeo, frameMat);
+            rightSideBeam.position.set(rackWidth / 2 - 0.1, rackHeight - 0.12, 0);
+            group.add(rightSideBeam);
+
+            const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(rackWidth - 0.4, 0.08, 0.08), ledMat);
+            ledStrip.position.set(0, rackHeight - 0.24, rackDepth / 2 - 0.04);
+            group.add(ledStrip);
+
+            const backRail = new THREE.Mesh(new THREE.BoxGeometry(rackWidth - 0.2, 0.1, 0.08), frameMat);
+            backRail.position.set(0, 1.9, -rackDepth / 2 + 0.1);
+            group.add(backRail);
+
+            SLOT_X_OFFSETS.forEach(function(sx) {
+                const pad = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.05, 1.95), slotPadMat);
+                pad.position.set(sx, 0.36, 0);
+                pad.receiveShadow = true;
+                group.add(pad);
+
+                const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.75, 0.05, 1.95));
+                const edgeMat = new THREE.LineBasicMaterial({ color: zone.color, transparent: true, opacity: 0.45 });
+                const edge = new THREE.LineSegments(edgeGeo, edgeMat);
+                edge.position.set(sx, 0.37, 0);
+                group.add(edge);
+            });
+
+            const signTex = createSignTexture(zone.code, zone.label, zone.hex);
+            const signBoard = new THREE.Mesh(
+                new THREE.BoxGeometry(4.4, 1.1, 0.14),
+                [
+                    frameMat,
+                    frameMat,
+                    frameMat,
+                    frameMat,
+                    new THREE.MeshBasicMaterial({ map: signTex }),
+                    new THREE.MeshBasicMaterial({ map: signTex })
+                ]
+            );
+            signBoard.position.set(0, rackHeight + 0.65, rackDepth / 2 - 0.1);
+            group.add(signBoard);
+
+            return group;
+        }
+
+        function initWarehouse3dScene() {
+            const container = document.getElementById('warehouse3dViewport');
+            if (!container) {
+                return;
+            }
+            if (typeof THREE === 'undefined' || typeof THREE.OrbitControls === 'undefined') {
+                container.innerHTML = '<div class="empty" style="color:#fff; padding-top:220px;">Three.js 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.</div>';
+                return;
+            }
+
+            const width = container.clientWidth || 760;
+            const height = container.clientHeight || 580;
+
+            scene3d = new THREE.Scene();
+            scene3d.background = new THREE.Color(0x0b1120);
+            scene3d.fog = new THREE.FogExp2(0x0b1120, 0.014);
+
+            camera3d = new THREE.PerspectiveCamera(45, width / height, 0.1, 160);
+            camera3d.position.set(0, 14.5, 20.5);
+
+            renderer3d = new THREE.WebGLRenderer({ antialias: true });
+            renderer3d.setSize(width, height);
+            renderer3d.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer3d.shadowMap.enabled = true;
+            renderer3d.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            container.innerHTML = '';
+            container.appendChild(renderer3d.domElement);
+
+            controls3d = new THREE.OrbitControls(camera3d, renderer3d.domElement);
+            controls3d.enableDamping = true;
+            controls3d.dampingFactor = 0.06;
+            controls3d.target.set(0, 1.6, 0);
+            controls3d.minDistance = 8;
+            controls3d.maxDistance = 42;
+            controls3d.maxPolarAngle = Math.PI / 2 - 0.05;
+            controls3d.autoRotate = is3dAutoRotate;
+            controls3d.autoRotateSpeed = 1.1;
+
+            const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.65);
+            scene3d.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+            dirLight.position.set(12, 24, 14);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 2;
+            dirLight.shadow.camera.far = 65;
+            dirLight.shadow.camera.left = -20;
+            dirLight.shadow.camera.right = 20;
+            dirLight.shadow.camera.top = 20;
+            dirLight.shadow.camera.bottom = -20;
+            scene3d.add(dirLight);
+
+            const fillLight = new THREE.PointLight(0x38bdf8, 0.45, 45);
+            fillLight.position.set(-12, 10, -10);
+            scene3d.add(fillLight);
+
+            const floorGeo = new THREE.PlaneGeometry(30, 22);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0x111827,
+                metalness: 0.15,
+                roughness: 0.85
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene3d.add(floor);
+
+            const gridHelper = new THREE.GridHelper(30, 30, 0x334155, 0x1e293b);
+            gridHelper.position.y = 0.01;
+            scene3d.add(gridHelper);
+
+            const aisleMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.55 });
+            const centerLineV1 = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 18), aisleMat);
+            centerLineV1.rotation.x = -Math.PI / 2;
+            centerLineV1.position.set(-0.9, 0.02, 0);
+            scene3d.add(centerLineV1);
+
+            const centerLineV2 = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 18), aisleMat);
+            centerLineV2.rotation.x = -Math.PI / 2;
+            centerLineV2.position.set(0.9, 0.02, 0);
+            scene3d.add(centerLineV2);
+
+            const centerLineH1 = new THREE.Mesh(new THREE.PlaneGeometry(24, 0.1), aisleMat);
+            centerLineH1.rotation.x = -Math.PI / 2;
+            centerLineH1.position.set(0, 0.02, -0.9);
+            scene3d.add(centerLineH1);
+
+            const centerLineH2 = new THREE.Mesh(new THREE.PlaneGeometry(24, 0.1), aisleMat);
+            centerLineH2.rotation.x = -Math.PI / 2;
+            centerLineH2.position.set(0, 0.02, 0.9);
+            scene3d.add(centerLineH2);
+
+            const dockLabel = new THREE.Mesh(
+                new THREE.PlaneGeometry(6.5, 1.2),
+                new THREE.MeshBasicMaterial({ map: createFloorLabelTexture('STOCKGUARD LOGISTICS BAY'), transparent: true })
+            );
+            dockLabel.rotation.x = -Math.PI / 2;
+            dockLabel.position.set(0, 0.03, 9.2);
+            scene3d.add(dockLabel);
+
+            RACK_ZONES.forEach(function(zone) {
+                scene3d.add(buildWarehouseRack(zone));
+            });
+
+            stockLayer3d = new THREE.Group();
+            scene3d.add(stockLayer3d);
+
+            const selGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.86, 3.5, 2.06));
+            const selMat = new THREE.LineBasicMaterial({ color: 0x38bdf8 });
+            selectionHighlight3d = new THREE.LineSegments(selGeo, selMat);
+            selectionHighlight3d.visible = false;
+            scene3d.add(selectionHighlight3d);
+
+            renderer3d.domElement.addEventListener('pointerdown', function(e) {
+                pointerDownPos3d = { x: e.clientX, y: e.clientY };
+            });
+
+            renderer3d.domElement.addEventListener('pointerup', function(e) {
+                const dx = e.clientX - pointerDownPos3d.x;
+                const dy = e.clientY - pointerDownPos3d.y;
+                if (Math.sqrt(dx * dx + dy * dy) > 6) {
+                    return;
+                }
+                handleWarehouse3dClick(e);
+            });
+
+            if (!is3dLoopRunning) {
+                is3dLoopRunning = true;
+                animateWarehouse3d();
+            }
+        }
+
+        function handleWarehouse3dClick(event) {
+            if (!renderer3d || !camera3d || clickableMeshes3d.length === 0) {
+                return;
+            }
+            const rect = renderer3d.domElement.getBoundingClientRect();
+            const mouse = new THREE.Vector2(
+                ((event.clientX - rect.left) / rect.width) * 2 - 1,
+                -((event.clientY - rect.top) / rect.height) * 2 + 1
+            );
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(mouse, camera3d);
+            const hits = raycaster.intersectObjects(clickableMeshes3d, false);
+            if (hits.length > 0 && hits[0].object.userData && hits[0].object.userData.item) {
+                selectWarehouse3dItem(hits[0].object.userData.item, true);
+            }
+        }
+
+        function clearStockLayer3d() {
+            if (!stockLayer3d) {
+                return;
+            }
+            while (stockLayer3d.children.length > 0) {
+                const child = stockLayer3d.children[0];
+                stockLayer3d.remove(child);
+            }
+            clickableMeshes3d = [];
+            warningBeacons3d = [];
+            slotPositionByProductId = {};
+            if (selectionHighlight3d) {
+                selectionHighlight3d.visible = false;
+            }
+        }
+
+        function renderWarehouse3dItems(items) {
+            clearStockLayer3d();
+            if (!stockLayer3d || !items) {
+                return;
+            }
+
+            const byCategory = { 1: [], 2: [], 3: [], 4: [] };
+            items.forEach(function(item) {
+                const cid = Number(item.category_id);
+                if (byCategory[cid]) {
+                    byCategory[cid].push(item);
+                }
+            });
+
+            RACK_ZONES.forEach(function(zone) {
+                const zoneItems = byCategory[zone.categoryId] || [];
+                zoneItems.slice(0, 4).forEach(function(item, slotIdx) {
+                    const worldX = zone.x + SLOT_X_OFFSETS[slotIdx];
+                    const worldZ = zone.z;
+                    const baseY = 0.39;
+
+                    slotPositionByProductId[Number(item.product_id)] = { x: worldX, z: worldZ };
+
+                    const availQty = Number(item.available_qty || 0);
+                    const resQty = Number(item.reserved_qty || 0);
+                    const isLow = item.stock_status !== 'NORMAL';
+
+                    const availHeight = availQty > 0
+                        ? Math.min(2.75, Math.max(0.32, (availQty / 110) * 2.0))
+                        : 0;
+                    const resHeight = resQty > 0
+                        ? Math.min(0.9, Math.max(0.22, (resQty / 25) * 0.65))
+                        : 0;
+
+                    if (availHeight > 0) {
+                        const availMat = new THREE.MeshStandardMaterial({
+                            color: isLow ? 0xef4444 : 0x22c55e,
+                            emissive: isLow ? 0x7f1d1d : 0x052e16,
+                            emissiveIntensity: isLow ? 0.45 : 0.2,
+                            roughness: 0.45,
+                            metalness: 0.15
+                        });
+                        const availMesh = new THREE.Mesh(
+                            new THREE.BoxGeometry(1.38, availHeight, 1.48),
+                            availMat
+                        );
+                        availMesh.position.set(worldX, baseY + availHeight / 2, worldZ);
+                        availMesh.castShadow = true;
+                        availMesh.receiveShadow = true;
+                        availMesh.userData = { item: item };
+                        stockLayer3d.add(availMesh);
+                        clickableMeshes3d.push(availMesh);
+                    } else {
+                        const emptyMat = new THREE.MeshBasicMaterial({
+                            color: 0xef4444,
+                            transparent: true,
+                            opacity: 0.25,
+                            wireframe: true
+                        });
+                        const emptyMesh = new THREE.Mesh(
+                            new THREE.BoxGeometry(1.38, 0.45, 1.48),
+                            emptyMat
+                        );
+                        emptyMesh.position.set(worldX, baseY + 0.225, worldZ);
+                        emptyMesh.userData = { item: item };
+                        stockLayer3d.add(emptyMesh);
+                        clickableMeshes3d.push(emptyMesh);
+                    }
+
+                    if (resHeight > 0) {
+                        const resMat = new THREE.MeshStandardMaterial({
+                            color: 0xfacc15,
+                            emissive: 0x713f12,
+                            emissiveIntensity: 0.35,
+                            roughness: 0.4,
+                            metalness: 0.2
+                        });
+                        const resMesh = new THREE.Mesh(
+                            new THREE.BoxGeometry(1.26, resHeight, 1.36),
+                            resMat
+                        );
+                        resMesh.position.set(worldX, baseY + availHeight + resHeight / 2 + 0.04, worldZ);
+                        resMesh.castShadow = true;
+                        resMesh.userData = { item: item };
+                        stockLayer3d.add(resMesh);
+                        clickableMeshes3d.push(resMesh);
+                    }
+
+                    if (isLow) {
+                        const warnWireGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.66, 3.1, 1.78));
+                        const warnWireMat = new THREE.LineBasicMaterial({
+                            color: 0xef4444,
+                            transparent: true,
+                            opacity: 0.9
+                        });
+                        const warnWire = new THREE.LineSegments(warnWireGeo, warnWireMat);
+                        warnWire.position.set(worldX, baseY + 1.55, worldZ);
+                        stockLayer3d.add(warnWire);
+                        warningBeacons3d.push({ type: 'wire', material: warnWireMat });
+
+                        const beaconMat = new THREE.MeshStandardMaterial({
+                            color: 0xff3b3b,
+                            emissive: 0xef4444,
+                            emissiveIntensity: 1.0
+                        });
+                        const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), beaconMat);
+                        beacon.position.set(worldX, 3.65, worldZ);
+                        beacon.userData = { item: item };
+                        stockLayer3d.add(beacon);
+                        clickableMeshes3d.push(beacon);
+                        warningBeacons3d.push({ type: 'beacon', mesh: beacon, material: beaconMat, baseY: 3.65 });
+                    }
+
+                    const tagTex = createSlotTagTexture(item.product_name || '', availQty, isLow);
+                    const tagPlane = new THREE.Mesh(
+                        new THREE.PlaneGeometry(1.62, 0.6),
+                        new THREE.MeshBasicMaterial({ map: tagTex, side: THREE.DoubleSide })
+                    );
+                    tagPlane.position.set(worldX, 0.72, worldZ + 1.34);
+                    tagPlane.userData = { item: item };
+                    stockLayer3d.add(tagPlane);
+                    clickableMeshes3d.push(tagPlane);
+                });
+            });
+        }
+
+        function renderWarehouseItemList(items) {
+            const listEl = document.getElementById('w3dItemList');
+            if (!listEl) {
+                return;
+            }
+            if (!items || items.length === 0) {
+                listEl.innerHTML = '<div class="empty">표시할 상품이 없습니다.</div>';
+                return;
+            }
+
+            const sorted = items.slice().sort(function(a, b) {
+                const aLow = a.stock_status !== 'NORMAL' ? 0 : 1;
+                const bLow = b.stock_status !== 'NORMAL' ? 0 : 1;
+                if (aLow !== bLow) {
+                    return aLow - bLow;
+                }
+                return Number(a.product_id) - Number(b.product_id);
+            });
+
+            listEl.innerHTML = '';
+            sorted.forEach(function(item) {
+                const isLow = item.stock_status !== 'NORMAL';
+                const isSelected = Number(item.product_id) === Number(selected3dProductId);
+                const row = document.createElement('div');
+                row.className = 'w3d-item-row ' + (isLow ? 'low' : 'normal') + (isSelected ? ' selected' : '');
+                row.innerHTML =
+                    '<div>' +
+                        '<div style="font-weight:700; color:#0f172a;">' + escapeHtml(item.product_name) + '</div>' +
+                        '<div style="font-size:11px; color:#64748b;">' + escapeHtml(item.category_name) + ' · 안전재고 ' + item.safety_stock + '개</div>' +
+                    '</div>' +
+                    '<div style="text-align:right; white-space:nowrap;">' +
+                        '<div style="font-weight:700; color:' + (isLow ? '#dc2626' : '#16a34a') + ';">가용 ' + item.available_qty + '</div>' +
+                        '<div style="font-size:11px; color:#64748b;">예약 ' + item.reserved_qty + '</div>' +
+                    '</div>';
+                row.onclick = function() {
+                    selectWarehouse3dItem(item, true);
+                };
+                listEl.appendChild(row);
+            });
+        }
+
+        function selectWarehouse3dItem(item, focusCamera) {
+            if (!item) {
+                return;
+            }
+            selected3dProductId = Number(item.product_id);
+
+            const pos = slotPositionByProductId[selected3dProductId];
+            if (selectionHighlight3d && pos) {
+                selectionHighlight3d.position.set(pos.x, 2.15, pos.z);
+                selectionHighlight3d.visible = true;
+            }
+
+            if (focusCamera && controls3d && pos) {
+                controls3d.target.set(pos.x, 1.5, pos.z);
+                controls3d.update();
+            }
+
+            const detailEl = document.getElementById('w3dSelectedDetail');
+            const isLow = item.stock_status !== 'NORMAL';
+            const badgeHtml = isLow
+                ? '<span class="badge warning">' + (item.stock_status === 'OUT_OF_STOCK' ? '품절' : '안전재고 미만') + '</span>'
+                : '<span class="badge normal">재고 정상</span>';
+
+            const safety = Math.max(1, Number(item.safety_stock || 1));
+            const avail = Number(item.available_qty || 0);
+            const ratioPct = Math.min(100, Math.round((avail / (safety * 2)) * 100));
+            const gaugeColor = isLow ? '#dc2626' : '#16a34a';
+
+            detailEl.innerHTML =
+                '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+                    '<h3 style="margin:0;">' + escapeHtml(item.product_name) + '</h3>' +
+                    badgeHtml +
+                '</div>' +
+                '<div class="store-meta">' +
+                    '카테고리: ' + escapeHtml(item.category_name) + ' · 단가: ' + Number(item.unit_price || 0).toLocaleString() + '원' +
+                '</div>' +
+                '<div class="w3d-stat-grid">' +
+                    '<div class="w3d-stat-cell"><div class="w3d-stat-label">총 재고</div><div class="w3d-stat-num">' + item.stock_qty + '개</div></div>' +
+                    '<div class="w3d-stat-cell"><div class="w3d-stat-label">예약 수량</div><div class="w3d-stat-num" style="color:#ca8a04;">' + item.reserved_qty + '개</div></div>' +
+                    '<div class="w3d-stat-cell"><div class="w3d-stat-label">판매 가능</div><div class="w3d-stat-num" style="color:' + gaugeColor + ';">' + avail + '개</div></div>' +
+                    '<div class="w3d-stat-cell"><div class="w3d-stat-label">안전재고 / 부족</div><div class="w3d-stat-num">' + item.safety_stock + ' / ' + item.shortage_qty + '</div></div>' +
+                '</div>' +
+                '<div class="w3d-gauge-wrap">' +
+                    '<div class="w3d-gauge-label"><span>안전재고 대비 가용 비율</span><span>' + Math.round((avail / safety) * 100) + '%</span></div>' +
+                    '<div class="w3d-gauge-track"><div class="w3d-gauge-fill" style="width:' + ratioPct + '%; background-color:' + gaugeColor + ';"></div></div>' +
+                '</div>' +
+                '<div class="w3d-action-box">' +
+                    '<div class="w3d-action-row">' +
+                        '<label class="rec-qty-wrap">' +
+                            '<span>예약 수량</span>' +
+                            '<input type="number" class="rec-qty-input" id="w3dReserveQty" min="1" value="5">' +
+                        '</label>' +
+                        '<button class="warning btn-sm" onclick="execute3dQuickReserve(' + item.store_id + ', ' + item.product_id + ', this)">즉시 예약 실행</button>' +
+                    '</div>' +
+                    '<div class="w3d-action-row">' +
+                        '<button class="success btn-sm" style="width:100%;" onclick="execute3dQuickReplenish(' + item.store_id + ', ' + item.product_id + ', this)">최단거리 긴급 보충 (여유 매장 -> 현재 매장)</button>' +
+                    '</div>' +
+                '</div>';
+
+            if (cachedWarehouseData && cachedWarehouseData.items) {
+                renderWarehouseItemList(cachedWarehouseData.items);
+            }
+        }
+
+        async function execute3dQuickReserve(storeId, productId, btnEl) {
+            const qtyInput = document.getElementById('w3dReserveQty');
+            const reserveQty = Number(qtyInput ? qtyInput.value : 5);
+            if (!Number.isInteger(reserveQty) || reserveQty <= 0) {
+                showWarehouseToast('error', '예약 수량은 1 이상의 정수여야 합니다.');
+                return;
+            }
+
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = '예약 처리 중...';
+            }
+
+            try {
+                const res = await fetch(API.cartReserve, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: 1,
+                        storeId: Number(storeId),
+                        productId: Number(productId),
+                        reserveQty: reserveQty,
+                        ttlMinutes: 15
+                    })
+                });
+                const text = await res.text();
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status + ' - ' + text);
+                }
+
+                showWarehouseToast('success', '장바구니 예약 완료: 상품 #' + productId + ' ' + reserveQty + '개 예약됨 (노란 박스 반영)');
+                await loadWarehouse3d();
+                loadInventory();
+                if (storeMap) {
+                    loadMapStatus(false);
+                }
+            } catch (err) {
+                showWarehouseToast('error', '예약 실패: ' + err.message);
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.textContent = '즉시 예약 실행';
+                }
+            }
+        }
+
+        async function execute3dQuickReplenish(toStoreId, productId, btnEl) {
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = '최단거리 탐색 및 이송 중...';
+            }
+
+            try {
+                const recUrl = API.nearestTransfer +
+                    '?toStoreId=' + encodeURIComponent(toStoreId) +
+                    '&productId=' + encodeURIComponent(productId);
+                const recRes = await fetch(recUrl);
+                if (!recRes.ok) {
+                    throw new Error('최단거리 조회 실패 (HTTP ' + recRes.status + ')');
+                }
+                const recs = await recRes.json();
+                if (!recs || recs.length === 0) {
+                    throw new Error('여유 재고가 있는 출발 매장이 없습니다.');
+                }
+
+                const best = recs[0];
+                const moveQty = Math.max(5, Number(best.recommended_transfer_qty || 5));
+                const safeMoveQty = Math.min(moveQty, Number(best.surplus_qty || moveQty));
+
+                const trRes = await fetch(API.transfer, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        fromStoreId: Number(best.from_store_id),
+                        toStoreId: Number(best.to_store_id),
+                        productId: Number(best.product_id),
+                        transferQty: safeMoveQty,
+                        memo: '[3D창고] 최단거리 긴급 보충 (' + best.distance_km + 'km)'
+                    })
+                });
+                const trText = await trRes.text();
+                if (!trRes.ok) {
+                    throw new Error('이송 실패 (HTTP ' + trRes.status + ') - ' + trText);
+                }
+
+                showWarehouseToast(
+                    'success',
+                    '긴급 보충 완료: ' + best.from_store_name + ' -> ' + best.to_store_name +
+                    ' | ' + best.product_name + ' ' + safeMoveQty + '개 (' + best.distance_km + ' km)'
+                );
+
+                await loadWarehouse3d();
+                loadInventory();
+                if (storeMap) {
+                    loadMapStatus(false);
+                }
+            } catch (err) {
+                showWarehouseToast('error', '긴급 보충 실패: ' + err.message);
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.textContent = '최단거리 긴급 보충 (여유 매장 -> 현재 매장)';
+                }
+            }
+        }
+
+        function animateWarehouse3d() {
+            requestAnimationFrame(animateWarehouse3d);
+            if (!renderer3d || !scene3d || !camera3d) {
+                return;
+            }
+            const t = performance.now() * 0.004;
+            warningBeacons3d.forEach(function(w) {
+                if (w.type === 'wire' && w.material) {
+                    w.material.opacity = 0.35 + 0.65 * Math.abs(Math.sin(t));
+                } else if (w.type === 'beacon' && w.mesh) {
+                    w.mesh.rotation.y += 0.03;
+                    w.mesh.position.y = w.baseY + Math.sin(t * 1.4) * 0.14;
+                }
+            });
+            if (controls3d) {
+                controls3d.update();
+            }
+            renderer3d.render(scene3d, camera3d);
+        }
+
+        function resizeWarehouse3d() {
+            const container = document.getElementById('warehouse3dViewport');
+            if (!container || !renderer3d || !camera3d) {
+                return;
+            }
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            if (width > 0 && height > 0) {
+                camera3d.aspect = width / height;
+                camera3d.updateProjectionMatrix();
+                renderer3d.setSize(width, height);
+            }
+        }
+
+        function setWarehouseCamera(mode) {
+            if (!camera3d || !controls3d) {
+                return;
+            }
+            if (mode === 'top') {
+                camera3d.position.set(0, 26, 0.01);
+                controls3d.target.set(0, 0, 0);
+            } else {
+                camera3d.position.set(0, 14.5, 20.5);
+                controls3d.target.set(0, 1.6, 0);
+            }
+            controls3d.update();
+        }
+
+        function toggleWarehouseAutoRotate() {
+            is3dAutoRotate = !is3dAutoRotate;
+            if (controls3d) {
+                controls3d.autoRotate = is3dAutoRotate;
+            }
+            const btn = document.getElementById('btnAutoRotate3d');
+            if (btn) {
+                btn.textContent = '자동 회전: ' + (is3dAutoRotate ? 'ON' : 'OFF');
+            }
+        }
+
+        function initAndLoadWarehouse3d() {
+            if (!scene3d) {
+                initWarehouse3dScene();
+            }
+            setTimeout(function() {
+                resizeWarehouse3d();
+            }, 80);
+            loadWarehouse3d();
+        }
+
+        async function loadWarehouse3d() {
+            const storeId = document.getElementById('warehouseStoreSelect').value || '1';
+            const hud = document.getElementById('w3dHudTitle');
+            hud.textContent = 'PostgreSQL 실시간 창고 데이터 동기화 중...';
+
+            try {
+                const res = await fetch(API.warehouse3d + '?storeId=' + encodeURIComponent(storeId));
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
+                const data = await res.json();
+                cachedWarehouseData = data;
+
+                const store = data.store || {};
+                const summary = data.summary || {};
+                const items = data.items || [];
+
+                document.getElementById('w3dStoreName').textContent = store.store_name || ('매장 #' + storeId);
+                document.getElementById('w3dTotalProducts').textContent = (summary.total_products || 0) + '종';
+                document.getElementById('w3dLowCount').textContent = (summary.low_stock_count || 0) + '건';
+                document.getElementById('w3dStockSummary').textContent =
+                    Number(summary.total_available_qty || 0).toLocaleString() + ' / ' +
+                    Number(summary.total_reserved_qty || 0).toLocaleString();
+
+                const zoneCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+                items.forEach(function(item) {
+                    const cid = Number(item.category_id);
+                    if (zoneCounts[cid] !== undefined) {
+                        zoneCounts[cid] += 1;
+                    }
+                });
+                [1, 2, 3, 4].forEach(function(cid) {
+                    const el = document.getElementById('w3dZoneCount' + cid);
+                    if (el) {
+                        el.textContent = zoneCounts[cid] + '개 품목 적재됨';
+                    }
+                });
+
+                renderWarehouse3dItems(items);
+                renderWarehouseItemList(items);
+
+                if (items.length > 0) {
+                    const existing = items.find(function(it) {
+                        return Number(it.product_id) === Number(selected3dProductId);
+                    });
+                    const firstLow = items.find(function(it) {
+                        return it.stock_status !== 'NORMAL';
+                    });
+                    selectWarehouse3dItem(existing || firstLow || items[0], false);
+                }
+
+                hud.textContent = (store.store_name || '매장') + ' 디지털 트윈 적재 완료 (총 ' + items.length + '개 품목)';
+            } catch (err) {
+                hud.textContent = '데이터 조회 실패: ' + err.message;
+            }
+        }
+
+        function initAndLoadMap() {
+            let isFirstInit = false;
+            if (!storeMap) {
+                isFirstInit = true;
+                storeMap = L.map('mapContainer').setView([37.530, 127.040], 11);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 18,
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(storeMap);
+                markerLayer = L.layerGroup().addTo(storeMap);
+                routeLayer = L.layerGroup().addTo(storeMap);
+            }
+            setTimeout(function() {
+                storeMap.invalidateSize();
+            }, 100);
+            loadMapStatus(isFirstInit);
+        }
+
+        function clearMapRoute() {
+            if (routeLayer) {
+                routeLayer.clearLayers();
+            }
+            const recBox = document.getElementById('mapTransferRec');
+            recBox.innerHTML = '<h3>최단거리 이송 추천 경로</h3><div class="empty">부족 품목의 "최단거리 경로 보기" 버튼을 누르면 추천 출발 매장과 원클릭 이송 버튼이 표시됩니다.</div>';
+        }
+
+        async function loadMapStatus(shouldFitBounds) {
+            try {
+                const res = await fetch(API.mapStatus);
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
+                const stores = await res.json();
+                cachedMapStores = stores || [];
+
+                let normalCount = 0;
+                let warningCount = 0;
+                let totalLowItems = 0;
+
+                cachedMapStores.forEach(function(s) {
+                    const lowCnt = Number(s.low_stock_count || 0);
+                    totalLowItems += lowCnt;
+                    if (s.health_status === 'WARNING') {
+                        warningCount += 1;
+                    } else {
+                        normalCount += 1;
+                    }
+                });
+
+                document.getElementById('kpiTotalStores').textContent = cachedMapStores.length + '곳';
+                document.getElementById('kpiNormalStores').textContent = normalCount + '곳';
+                document.getElementById('kpiWarningStores').textContent = warningCount + '곳';
+                document.getElementById('kpiTotalLowItems').textContent = totalLowItems + '건';
+
+                renderMapMarkers(shouldFitBounds !== false);
+                renderStoreChips();
+                clearMapRoute();
+
+                if (cachedMapStores.length > 0) {
+                    let targetId = selectedMapStoreId;
+                    const exists = cachedMapStores.some(function(s) {
+                        return Number(s.store_id) === Number(targetId);
+                    });
+                    if (!exists) {
+                        const firstWarning = cachedMapStores.find(function(s) {
+                            return s.health_status === 'WARNING';
+                        });
+                        targetId = firstWarning ? firstWarning.store_id : cachedMapStores[0].store_id;
+                    }
+                    selectMapStore(targetId, false);
+                }
+            } catch (err) {
+                document.getElementById('mapStoreDetail').innerHTML =
+                    '<h3>매장 상세 현황</h3><div class="empty">지도 데이터 조회 실패: ' + escapeHtml(err.message) + '</div>';
+            }
+        }
+
+        function renderMapMarkers(shouldFitBounds) {
+            if (!markerLayer || !storeMap) {
+                return;
+            }
+            markerLayer.clearLayers();
+            const bounds = [];
+
+            cachedMapStores.forEach(function(store) {
+                const lat = Number(store.latitude);
+                const lng = Number(store.longitude);
+                if (isNaN(lat) || isNaN(lng)) {
+                    return;
+                }
+                bounds.push([lat, lng]);
+
+                const isWarning = store.health_status === 'WARNING';
+                const pinClass = isWarning ? 'warning' : 'normal';
+                const statusText = isWarning ? ('부족 ' + store.low_stock_count + '건') : '정상';
+
+                const iconHtml =
+                    '<div class="store-marker-wrap">' +
+                        '<div class="store-pin ' + pinClass + '"></div>' +
+                        '<div class="store-pin-label">' + escapeHtml(store.store_name) + ' (' + statusText + ')</div>' +
+                    '</div>';
+
+                const icon = L.divIcon({
+                    html: iconHtml,
+                    className: '',
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 0]
+                });
+
+                const marker = L.marker([lat, lng], { icon: icon }).addTo(markerLayer);
+                marker.on('click', function() {
+                    selectMapStore(store.store_id, true);
+                });
+            });
+
+            if (shouldFitBounds && bounds.length > 0) {
+                setTimeout(function() {
+                    storeMap.invalidateSize();
+                    storeMap.fitBounds(bounds, { padding: [55, 55] });
+                }, 120);
+            }
+        }
+
+        function renderStoreChips() {
+            const container = document.getElementById('mapStoreChips');
+            container.innerHTML = '';
+
+            cachedMapStores.forEach(function(store) {
+                const btn = document.createElement('button');
+                const isWarning = store.health_status === 'WARNING';
+                btn.className = 'store-chip' + (Number(store.store_id) === Number(selectedMapStoreId) ? ' active' : '');
+                btn.innerHTML =
+                    '<span class="status-dot ' + (isWarning ? 'warning' : 'normal') + '"></span>' +
+                    escapeHtml(store.store_name);
+                btn.onclick = function() {
+                    selectMapStore(store.store_id, true);
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function selectMapStore(storeId, panToStore) {
+            selectedMapStoreId = Number(storeId);
+            renderStoreChips();
+            clearMapRoute();
+
+            const store = cachedMapStores.find(function(s) {
+                return Number(s.store_id) === Number(storeId);
+            });
+            const detailBox = document.getElementById('mapStoreDetail');
+
+            if (!store) {
+                detailBox.innerHTML = '<h3>매장 상세 현황</h3><div class="empty">매장 정보를 찾을 수 없습니다.</div>';
+                return;
+            }
+
+            if (panToStore && storeMap) {
+                storeMap.panTo([Number(store.latitude), Number(store.longitude)]);
+            }
+
+            const isWarning = store.health_status === 'WARNING';
+            const badgeHtml = isWarning
+                ? '<span class="badge warning">안전재고 미만 (' + store.low_stock_count + '건)</span>'
+                : '<span class="badge normal">재고 정상</span>';
+
+            let html =
+                '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+                    '<h3 style="margin:0;">' + escapeHtml(store.store_name) + '</h3>' +
+                    badgeHtml +
+                '</div>' +
+                '<div class="store-meta">' +
+                    '지역: ' + escapeHtml(store.region) + '<br>' +
+                    '주소: ' + escapeHtml(store.address) + '<br>' +
+                    '연락처: ' + escapeHtml(store.phone) + '<br>' +
+                    '총 판매 가능 재고: ' + Number(store.total_available_qty || 0).toLocaleString() + '개' +
+                '</div>' +
+                '<div style="margin-top:10px;">' +
+                    '<button class="secondary btn-sm" style="width:100%;" onclick="openStoreIn3dWarehouse(' + store.store_id + ')">이 매장 3D 창고 열기</button>' +
+                '</div>';
+
+            const lowItems = store.low_stock_items || [];
+            if (lowItems.length === 0) {
+                html += '<div style="margin-top:12px; padding:10px; border-radius:6px; background-color:#f0fdf4; color:#166534; font-size:13px;">모든 상품이 안전재고 이상으로 유지되고 있습니다.</div>';
+            } else {
+                html +=
+                    '<div class="low-header-row">' +
+                        '<span style="font-size:13px; font-weight:700; color:#991b1b;">긴급 보충 필요 품목</span>' +
+                        '<button class="success btn-sm" onclick="executeStoreBatchTransfer(' + store.store_id + ', this)">부족 품목 전체 최단거리 보충</button>' +
+                    '</div>';
+                lowItems.forEach(function(item) {
+                    html +=
+                        '<div class="low-item">' +
+                            '<div>' +
+                                '<div class="low-item-title">' + escapeHtml(item.product_name) + '</div>' +
+                                '<div class="low-item-sub">현재 ' + item.available_qty + '개 / 안전재고 ' + item.safety_stock + '개 (부족 ' + item.shortage_qty + '개)</div>' +
+                            '</div>' +
+                            '<button class="primary btn-sm" onclick="loadNearestTransfer(' + store.store_id + ', ' + item.product_id + ')">최단거리 경로 보기</button>' +
+                        '</div>';
+                });
+            }
+
+            detailBox.innerHTML = html;
+        }
+
+        async function loadNearestTransfer(toStoreId, productId) {
+            const recBox = document.getElementById('mapTransferRec');
+            recBox.innerHTML = '<h3>최단거리 이송 추천 경로</h3><div class="empty">최단거리 출발 매장을 계산하는 중...</div>';
+
+            try {
+                const url = API.nearestTransfer +
+                    '?toStoreId=' + encodeURIComponent(toStoreId) +
+                    '&productId=' + encodeURIComponent(productId);
+                const res = await fetch(url);
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
+                const rows = await res.json();
+                if (!rows || rows.length === 0) {
+                    clearMapRoute();
+                    recBox.innerHTML = '<h3>최단거리 이송 추천 경로</h3><div class="empty">여유 재고가 있는 출발 매장이 없습니다.</div>';
+                    return;
+                }
+
+                let html = '<h3>최단거리 이송 추천 경로</h3>';
+                rows.forEach(function(r, idx) {
+                    const qtyInputId = 'recQty-' + idx;
+                    html +=
+                        '<div class="rec-item" data-rec-idx="' + idx + '">' +
+                            '<div class="rec-item-head">' +
+                                '<span>' + (idx + 1) + '순위: ' + escapeHtml(r.from_store_name) + ' -> ' + escapeHtml(r.to_store_name) + '</span>' +
+                                '<span>' + r.distance_km + ' km</span>' +
+                            '</div>' +
+                            '<div class="rec-item-body">' +
+                                '상품: ' + escapeHtml(r.product_name) + '<br>' +
+                                '출발 여유 재고: ' + r.surplus_qty + '개 (가용 ' + r.from_available_qty + '개)<br>' +
+                                '권장 이송 수량: <strong>' + r.recommended_transfer_qty + '개</strong>' +
+                            '</div>' +
+                            '<div class="rec-action-row">' +
+                                '<label class="rec-qty-wrap">' +
+                                    '<span>이송 수량</span>' +
+                                    '<input type="number" class="rec-qty-input" id="' + qtyInputId + '" min="1" max="' + r.surplus_qty + '" value="' + r.recommended_transfer_qty + '">' +
+                                '</label>' +
+                                '<button class="success btn-sm rec-exec-btn" data-rec-idx="' + idx + '">원클릭 긴급 이송 실행</button>' +
+                            '</div>' +
+                        '</div>';
+                });
+                recBox.innerHTML = html;
+
+                recBox.querySelectorAll('.rec-item').forEach(function(el) {
+                    el.addEventListener('click', function(e) {
+                        if (e.target.closest('button') || e.target.closest('input') || e.target.closest('label')) {
+                            return;
+                        }
+                        const i = Number(el.getAttribute('data-rec-idx'));
+                        drawTransferRoute(rows[i]);
+                    });
+                });
+
+                recBox.querySelectorAll('.rec-exec-btn').forEach(function(btn) {
+                    btn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        const i = Number(btn.getAttribute('data-rec-idx'));
+                        executeOneClickTransfer(rows[i], 'recQty-' + i, btn);
+                    });
+                });
+
+                drawTransferRoute(rows[0]);
+            } catch (err) {
+                recBox.innerHTML = '<h3>최단거리 이송 추천 경로</h3><div class="empty">추천 조회 실패: ' + escapeHtml(err.message) + '</div>';
+            }
+        }
+
+        function drawTransferRoute(rec) {
+            if (!routeLayer || !storeMap || !rec) {
+                return;
+            }
+            routeLayer.clearLayers();
+
+            const fromPt = [Number(rec.from_latitude), Number(rec.from_longitude)];
+            const toPt = [Number(rec.to_latitude), Number(rec.to_longitude)];
+
+            L.polyline([fromPt, toPt], {
+                color: '#2563eb',
+                weight: 4,
+                opacity: 0.9,
+                dashArray: '10, 8',
+                className: 'route-line-animated'
+            }).addTo(routeLayer);
+
+            const midPt = [
+                (fromPt[0] + toPt[0]) / 2,
+                (fromPt[1] + toPt[1]) / 2
+            ];
+
+            const badgeIcon = L.divIcon({
+                html: '<div class="route-distance-badge">' + escapeHtml(rec.from_store_name) + ' -> ' + escapeHtml(rec.to_store_name) + ' (' + rec.distance_km + ' km / 권장 ' + rec.recommended_transfer_qty + '개)</div>',
+                className: '',
+                iconSize: [0, 0],
+                iconAnchor: [0, 0]
+            });
+
+            L.marker(midPt, { icon: badgeIcon, interactive: false }).addTo(routeLayer);
+            storeMap.fitBounds([fromPt, toPt], { padding: [80, 80], maxZoom: 13 });
+        }
+
+        async function executeOneClickTransfer(rec, qtyInputId, btnEl) {
+            const qtyInput = document.getElementById(qtyInputId);
+            const transferQty = Number(qtyInput ? qtyInput.value : rec.recommended_transfer_qty);
+
+            if (!Number.isInteger(transferQty) || transferQty <= 0) {
+                showMapToast('error', '이송 수량은 1 이상의 정수여야 합니다.');
+                return;
+            }
+
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = '이송 처리 중...';
+            }
+
+            try {
+                const res = await fetch(API.transfer, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        fromStoreId: Number(rec.from_store_id),
+                        toStoreId: Number(rec.to_store_id),
+                        productId: Number(rec.product_id),
+                        transferQty: transferQty,
+                        memo: '[지도관제] 최단거리 긴급 이송 (' + rec.distance_km + 'km)'
+                    })
+                });
+
+                const text = await res.text();
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status + ' - ' + text);
+                }
+
+                showMapToast(
+                    'success',
+                    '긴급 이송 완료: ' + rec.from_store_name + ' -> ' + rec.to_store_name +
+                    ' | ' + rec.product_name + ' ' + transferQty + '개 (' + rec.distance_km + ' km)'
+                );
+
+                await loadMapStatus(false);
+                loadInventory();
+                if (scene3d) {
+                    loadWarehouse3d();
+                }
+            } catch (err) {
+                showMapToast('error', '긴급 이송 실패: ' + err.message);
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.textContent = '원클릭 긴급 이송 실행';
+                }
+            }
+        }
+
+        async function executeStoreBatchTransfer(storeId, btnEl) {
+            const store = cachedMapStores.find(function(s) {
+                return Number(s.store_id) === Number(storeId);
+            });
+            if (!store || !store.low_stock_items || store.low_stock_items.length === 0) {
+                showMapToast('error', '보충할 부족 품목이 없습니다.');
+                return;
+            }
+
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = '일괄 보충 중...';
+            }
+
+            let successCount = 0;
+            let totalMovedQty = 0;
+
+            try {
+                for (let i = 0; i < store.low_stock_items.length; i++) {
+                    const item = store.low_stock_items[i];
+                    const recUrl = API.nearestTransfer +
+                        '?toStoreId=' + encodeURIComponent(store.store_id) +
+                        '&productId=' + encodeURIComponent(item.product_id);
+                    const recRes = await fetch(recUrl);
+                    if (!recRes.ok) {
+                        throw new Error('추천 조회 실패 (HTTP ' + recRes.status + ')');
+                    }
+                    const recs = await recRes.json();
+                    if (!recs || recs.length === 0) {
+                        continue;
+                    }
+
+                    const best = recs[0];
+                    const qty = Number(best.recommended_transfer_qty);
+                    const trRes = await fetch(API.transfer, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            fromStoreId: Number(best.from_store_id),
+                            toStoreId: Number(best.to_store_id),
+                            productId: Number(best.product_id),
+                            transferQty: qty,
+                            memo: '[지도관제] 일괄 최단거리 긴급 보충 (' + best.distance_km + 'km)'
+                        })
+                    });
+
+                    if (!trRes.ok) {
+                        const errText = await trRes.text();
+                        throw new Error('이송 실패 (HTTP ' + trRes.status + '): ' + errText);
+                    }
+
+                    successCount += 1;
+                    totalMovedQty += qty;
+                }
+
+                showMapToast(
+                    'success',
+                    store.store_name + ' 일괄 보충 완료: ' + successCount + '개 품목, 총 ' + totalMovedQty + '개 최단거리 이송 완료'
+                );
+
+                await loadMapStatus(false);
+                loadInventory();
+                if (scene3d) {
+                    loadWarehouse3d();
+                }
+            } catch (err) {
+                showMapToast('error', '일괄 보충 중 오류 발생: ' + err.message);
+                await loadMapStatus(false);
+            }
+        }
+
+        async function loadInventory() {
+            const storeId = document.getElementById('inventoryStoreId').value.trim();
+            const url = storeId ? (API.inventory + '?storeId=' + encodeURIComponent(storeId)) : API.inventory;
+            const tbody = document.querySelector('#inventoryTable tbody');
+            tbody.innerHTML = '<tr><td colspan="9" class="empty">불러오는 중...</td></tr>';
+
+            try {
+                const res = await fetch(url);
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
+                const rows = await res.json();
+                tbody.innerHTML = '';
+                if (!rows || rows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="9" class="empty">조회된 재고 데이터가 없습니다.</td></tr>';
+                    return;
+                }
+                rows.forEach(function(r) {
+                    const tr = document.createElement('tr');
+                    const values = [
+                        r.store_id,
+                        r.store_name,
+                        r.product_id,
+                        r.product_name,
+                        r.category_name,
+                        r.stock_qty,
+                        r.reserved_qty,
+                        r.available_qty,
+                        r.updated_at ? String(r.updated_at).replace('T', ' ').slice(0, 19) : '-'
+                    ];
+                    values.forEach(function(v) {
+                        const td = document.createElement('td');
+                        td.textContent = (v === null || v === undefined) ? '-' : String(v);
+                        tr.appendChild(td);
+                    });
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                tbody.innerHTML = '';
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 9;
+                td.className = 'empty';
+                td.textContent = '조회 실패: ' + err.message;
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+            }
+        }
+
+        async function loadSales() {
+            const tbody = document.querySelector('#salesTable tbody');
+            tbody.innerHTML = '<tr><td colspan="7" class="empty">불러오는 중...</td></tr>';
+
+            try {
+                const res = await fetch(API.sales);
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
+                const rows = await res.json();
+                tbody.innerHTML = '';
+                if (!rows || rows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="empty">매출 데이터가 없습니다.</td></tr>';
+                    return;
+                }
+                rows.forEach(function(r) {
+                    const tr = document.createElement('tr');
+                    const amount = (r.total_sales_amount !== null && r.total_sales_amount !== undefined)
+                        ? Number(r.total_sales_amount).toLocaleString() + '원'
+                        : '-';
+                    const values = [
+                        r.store_id,
+                        r.store_name,
+                        r.category_name,
+                        r.sales_month ? String(r.sales_month).slice(0, 10) : '-',
+                        r.order_count,
+                        r.total_sold_qty,
+                        amount
+                    ];
+                    values.forEach(function(v) {
+                        const td = document.createElement('td');
+                        td.textContent = (v === null || v === undefined) ? '-' : String(v);
+                        tr.appendChild(td);
+                    });
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                tbody.innerHTML = '';
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 7;
+                td.className = 'empty';
+                td.textContent = '조회 실패: ' + err.message;
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+            }
+        }
+
+        async function loadReplenishment() {
+            const lookbackDays = document.getElementById('repLookbackDays').value.trim() || '90';
+            const dayOfWeek = document.getElementById('repDayOfWeek').value.trim();
+            let url = API.replenishment + '?lookbackDays=' + encodeURIComponent(lookbackDays);
+            if (dayOfWeek) {
+                url += '&dayOfWeek=' + encodeURIComponent(dayOfWeek);
+            }
+
+            const table = document.getElementById('replenishmentTable');
+            const thead = table.querySelector('thead');
+            const tbody = table.querySelector('tbody');
+            thead.innerHTML = '';
+            tbody.innerHTML = '<tr><td class="empty">불러오는 중...</td></tr>';
+
+            try {
+                const res = await fetch(url);
+                if (!res.ok) {
+                    throw new Error('HTTP ' + res.status);
+                }
+                const rows = await res.json();
+                tbody.innerHTML = '';
+                if (!rows || rows.length === 0) {
+                    tbody.innerHTML = '<tr><td class="empty">추천 데이터가 없습니다.</td></tr>';
+                    return;
+                }
+                const keys = Object.keys(rows[0]);
+                const headerRow = document.createElement('tr');
+                keys.forEach(function(k) {
+                    const th = document.createElement('th');
+                    th.textContent = k;
+                    headerRow.appendChild(th);
+                });
+                thead.appendChild(headerRow);
+
+                rows.forEach(function(r) {
+                    const tr = document.createElement('tr');
+                    keys.forEach(function(k) {
+                        const td = document.createElement('td');
+                        const val = r[k];
+                        td.textContent = (val === null || val === undefined) ? '-' : String(val);
+                        tr.appendChild(td);
+                    });
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                tbody.innerHTML = '';
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.className = 'empty';
+                td.textContent = '조회 실패: ' + err.message;
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+            }
+        }
+
+        async function postJson(url, bodyObj) {
+            const resultBox = document.getElementById('actionResult');
+            resultBox.textContent = '요청 처리 중...';
+            try {
+                const options = { method: 'POST', headers: {} };
+                if (bodyObj !== null) {
+                    options.headers['Content-Type'] = 'application/json';
+                    options.body = JSON.stringify(bodyObj);
+                }
+                const res = await fetch(url, options);
+                const text = await res.text();
+                let formatted = text;
+                try {
+                    formatted = JSON.stringify(JSON.parse(text), null, 2);
+                } catch (e) {}
+                resultBox.textContent = 'HTTP ' + res.status + '\n' + formatted;
+                if (res.ok) {
+                    loadInventory();
+                    if (storeMap) {
+                        loadMapStatus(false);
+                    }
+                    if (scene3d) {
+                        loadWarehouse3d();
+                    }
+                }
+            } catch (err) {
+                resultBox.textContent = '요청 실패: ' + err.message;
+            }
+        }
+
+        function submitReserve() {
+            postJson(API.cartReserve, {
+                userId: Number(document.getElementById('resUserId').value),
+                storeId: Number(document.getElementById('resStoreId').value),
+                productId: Number(document.getElementById('resProductId').value),
+                reserveQty: Number(document.getElementById('resQty').value),
+                ttlMinutes: Number(document.getElementById('resTtl').value)
+            });
+        }
+
+        function submitExpire() {
+            postJson(API.cartExpire, null);
+        }
+
+        function submitTransfer() {
+            postJson(API.transfer, {
+                fromStoreId: Number(document.getElementById('trFromStoreId').value),
+                toStoreId: Number(document.getElementById('trToStoreId').value),
+                productId: Number(document.getElementById('trProductId').value),
+                transferQty: Number(document.getElementById('trQty').value),
+                memo: document.getElementById('trMemo').value
+            });
+        }
+
+        function submitReturn() {
+            postJson(API.returns, {
+                orderItemId: Number(document.getElementById('retOrderItemId').value),
+                returnQty: Number(document.getElementById('retQty').value),
+                reason: document.getElementById('retReason').value
+            });
+        }
+
+        window.addEventListener('resize', resizeWarehouse3d);
+        window.addEventListener('DOMContentLoaded', loadInventory);
+    </script>
+</body>
+</html>
