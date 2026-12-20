@@ -170,3 +170,5 @@ UNION ALL SELECT 'products', COUNT(*) FROM products
 UNION ALL SELECT 'store_inventory', COUNT(*) FROM store_inventory
 UNION ALL SELECT 'orders', COUNT(*) FROM orders
 UNION ALL SELECT 'order_items', COUNT(*) FROM order_items;
+
+ANALYZE;

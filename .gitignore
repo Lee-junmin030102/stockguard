@@ -1,0 +1,29 @@
+# Environment & Secrets (NEVER commit real passwords)
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+
+# Gradle & Build outputs
+.gradle/
+build/
+bin/
+out/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Logs
+*.log
+
+# IDE & OS
+.vscode/
+.idea/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+HELP.md

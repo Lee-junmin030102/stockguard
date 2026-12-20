@@ -1,0 +1,475 @@
+% !TEX program = xelatex
+% =====================================================================
+%  데이터베이스체제 텀프로젝트 최종 보고서 - StockGuard
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifXeTeX\else
+  \errmessage{Compile this file with XeLaTeX. On Overleaf, set the compiler of the project to XeLaTeX}
+  \csname @@end\endcsname
+\fi
+
+\usepackage[hangul]{kotex}
+\IfFontExistsTF{Noto Serif CJK KR}{%
+  \setmainhangulfont{Noto Serif CJK KR}
+  \setsanshangulfont{Noto Sans CJK KR}
+  \setmonohangulfont{Noto Sans CJK KR}
+}{}
+
+\usepackage[margin=25mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{fvextra}
+\usepackage[hidelinks]{hyperref}
+
+\fvset{frame=single, framesep=2mm, fontsize=\small, breaklines=true}
+
+\setcounter{tocdepth}{1}
+
+\newcommand{\figbox}[1]{\fbox{\parbox[c][4.2cm][c]{0.92\linewidth}{\centering\small #1}}}
+
+\title{데이터베이스체제 텀프로젝트 최종 보고서\\[6pt]\large StockGuard: 다지점 매장 실시간 재고·GIS 물류 관제 및 구매 패턴 기반 발주 추천 시스템}
+\author{stockguard \quad 이준민 (2022112032)}
+\date{2026년 12월 20일}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+% =====================================================================
+\section{개요}
+
+\subsection{주제와 목적}
+\textbf{StockGuard}는 다지점 오프라인 매장(강남1호점, 홍대2호점, 성수3호점)과 중앙물류센터 간의 재고를 통합 관리하는 실시간 재고·물류 관제 웹 애플리케이션이다.
+기존 다지점 리테일 매장에서는 동시 주문 시 실제 판매 가능 수량보다 많은 주문이 체결되는 초과 판매(Overselling), 지점 간 재고 편중을 수작업으로 파악해야 하는 비효율, 숫자 표 위주 화면의 직관성 부족 문제가 빈번하게 발생한다.
+본 프로젝트는 PostgreSQL 16 기반의 3NF 정규화 스키마, 행 잠금(\texttt{SELECT ... FOR UPDATE}) ACID 트랜잭션, Haversine 위경도 거리 계산, 패턴 분석 윈도우 함수, 복합 인덱스 6종을 설계·구현하고, 이를 Leaflet 지도 관제 및 Three.js 3D 창고 UI와 연동하여 데이터 무결성과 운영 직관성을 동시에 해결하는 것을 목표로 한다.
+
+\subsection{주요 기능}
+\begin{itemize}
+  \item \textbf{실시간 매장 재고 조회:} 총 재고(\texttt{stock\_qty})와 장바구니 예약 수량(\texttt{reserved\_qty})을 분리해 판매 가능 재고(\texttt{stock\_qty - reserved\_qty})를 지점별·전체 기준으로 실시간 조회한다.
+  \item \textbf{장바구니 재고 예약 및 만료 일괄 해제:} 예약 시 행 잠금으로 가용 재고를 검증·점유하고, 유효 시간(\texttt{expires\_at})이 지난 예약은 \texttt{UPDATE ... RETURNING}으로 일괄 해제한다.
+  \item \textbf{GIS 지도 관제 및 최단거리 원클릭 이송:} 매장 위경도 좌표와 \texttt{FILTER} 조건부 집계로 부족 매장에 경고 핀을 표시하고, Haversine 거리 공식으로 최단거리 여유 매장을 찾아 단일 트랜잭션으로 재고를 이송한다.
+  \item \textbf{3D 디지털 트윈 창고 관제:} 선택 매장의 상품별 재고 상태(\texttt{NORMAL}, \texttt{LOW}, \texttt{OUT\_OF\_STOCK})를 3D 선반 박스로 시각화하고, 화면 내에서 즉시 예약(노란 박스)과 긴급 보충(초록 박스 복구)을 실행한다.
+  \item \textbf{부분 반품 승인 및 재고 자동 복구:} 주문 상세 행 잠금 후 잔여 반품 가능 수량을 검증하고, 원 구매 매장 재고 복구 및 주문 상태(\texttt{PARTIAL\_RETURNED}/\texttt{RETURNED})를 자동 갱신한다.
+  \item \textbf{월별 매출 요약 및 구매 패턴 기반 발주 추천:} 5개 테이블 조인으로 월별 매출을 집계하고, 최근 90일 주문의 요일(\texttt{EXTRACT(DOW)})·성별 패턴을 \texttt{ROW\_NUMBER()} 윈도우 함수로 분석해 권장 발주량을 산출한다.
+\end{itemize}
+
+\subsection{실행 환경}
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+항목 & 내용 \\
+\midrule
+DBMS & PostgreSQL 16 (실습 서버 PostgreSQL 16.14 검증 완료) \\
+언어와 버전 & Java 17 (Gradle Wrapper 포함), HTML5 / CSS3 / JavaScript \\
+프레임워크와 라이브러리 & Spring Boot 4.2.0 (WebMVC, Spring JDBC), PostgreSQL JDBC, Leaflet, Three.js \\
+실행 위치 & 학교 실습 리눅스 서버 (HikariCP 최대 풀 크기 5 제한) 및 로컬 Windows PC \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% =====================================================================
+\section{요구사항과 사용자 시나리오}
+
+\subsection{요구사항}
+\texttt{stockguard\_spec.xlsx}의 요구사항 시트에 정의된 10개 요구사항(기능 9건, 비기능 1건)을 아래 표에 정리하였다.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{l X l}
+\toprule
+ID & 요구사항 & 관련 기능 \\
+\midrule
+REQ-01 & 전체 또는 특정 매장의 총 재고, 예약 수량, 판매 가능 수량을 실시간 조회한다. & FEAT-01 \\
+REQ-02 & 장바구니 예약 시 재고 행을 \texttt{FOR UPDATE} 잠금 후 예약 수량과 TTL 기록을 원자적 저장한다. & FEAT-02 \\
+REQ-03 & 만료 시각(\texttt{expires\_at})이 지난 \texttt{ACTIVE} 예약을 \texttt{EXPIRED}로 전환하고 예약 수량을 복구한다. & FEAT-03 \\
+REQ-04 & 출발 차감·도착 증가·이동 이력 저장을 단일 트랜잭션으로 처리하며 동일 매장 이동을 차단한다. & FEAT-04 \\
+REQ-05 & 주문 상세별 잔여 반품 가능 수량을 검증한 뒤 반품 승인, 원 매장 재고 복구, 주문 상태를 갱신한다. & FEAT-05 \\
+REQ-06 & 유효 주문(\texttt{PAID}, \texttt{PARTIAL\_RETURNED}) 기준 매장·카테고리·월별 매출을 집계한다. & FEAT-06 \\
+REQ-07 & 최근 N일 주문의 성별·요일 패턴을 CTE와 \texttt{ROW\_NUMBER()}로 분석해 권장 발주량을 계산한다. & FEAT-07 \\
+REQ-08 & 3NF 스키마, 무결성 제약조건, Prepared Statement, 행 잠금, 복합 인덱스 6종으로 안정성과 성능을 보장한다. & FEAT-08 \\
+REQ-09 & 위경도 기반 지도 경고 핀 및 Haversine 최단거리 여유 매장 추천·원클릭 이송을 제공한다. & FEAT-09, FEAT-10 \\
+REQ-10 & 선택 매장의 재고 상태를 3D 창고 선반 박스로 시각화하고 즉시 예약·긴급 보충을 DB와 연동한다. & FEAT-11 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{사용자 시나리오}
+
+\paragraph{시나리오 1 (정상 흐름): GIS 지도 관제 최단거리 이송 및 3D 창고 즉시 예약·보충}
+매장 관리자가 \texttt{지도 관제} 탭에 진입하면 중앙물류센터는 초록색 정상 핀으로, 강남1호점·홍대2호점·성수3호점은 안전재고 미만 품목이 존재해 빨간색 경고 핀으로 표시된다. 관리자가 강남1호점을 선택하면 \texttt{라거 맥주 500ml}(안전재고 30, 현재 가용 25, 부족 5)가 확인되며, \texttt{최단거리 경로 보기}를 클릭하면 PostgreSQL이 Haversine 거리 공식으로 중앙물류센터에서 강남1호점까지의 직선 거리(12.99km)와 권장 이송 수량 5개를 추천한다. \texttt{원클릭 긴급 이송 실행}을 누르면 단일 트랜잭션으로 양쪽 매장 재고가 갱신되고 전체 안전재고 미만 품목 합계가 9건에서 8건으로 감소한다. 이어서 \texttt{3D 창고 열기} 화면에서 정상 상품(\texttt{천연 탄산수 500ml}) 5개를 즉시 예약하면 가용 수량이 120에서 115로 줄고 초록 박스 상단에 노란색 예약 박스가 생성되며, 빨간 경고 상품의 \texttt{최단거리 긴급 보충}을 실행하면 경고등이 꺼지고 초록색 정상 박스로 복구된다.
+
+\paragraph{시나리오 2 (정상 흐름): 장바구니 예약, 매장 간 이송, 반품 및 발주 추천}
+사용자가 \texttt{재고 작업} 탭에서 장바구니 재고 예약을 실행하면 HTTP 200과 함께 예약 번호와 만료 시각이 생성되며, 만료 경과 후 일괄 해제 시 예약 수량이 원복된다. 또한 출발 매장(4: 중앙물류센터)에서 도착 매장(2: 홍대2호점)으로 재고 이동을 실행하면 \texttt{SELECT ... FOR UPDATE} 행 잠금 하에 HTTP 200(\texttt{COMPLETED})이 반환되며, 반품 처리 실행 시 잔여 수량 검증 후 재고 복구와 \texttt{PARTIAL\_RETURNED} 상태 전환이 완료된다. 마지막으로 \texttt{매출 요약} 탭에서 월별 매출을 확인하고 \texttt{발주 추천} 탭에 금요일(요일 번호 5)을 입력하면 주류 중심 권장 발주 목록이 산출된다.
+
+\paragraph{시나리오 3 (예외 상황): 초과 반품 차단, 동시 예약 경합 방어 및 잘못된 입력 롤백}
+(1) 잔여 반품 가능 수량이 1개인 주문 상세에 \texttt{returnQty=999}를 요청하면 \texttt{ReturnService}가 기존 승인 반품 합계를 합산 검증한 뒤 \texttt{IllegalStateException}을 발생시켜 전체 롤백한다.
+(2) 가용 재고가 1개 남은 상태에서 두 사용자가 동시에 1개 예약을 요청하면 \texttt{SELECT ... FOR UPDATE} 행 잠금을 먼저 획득한 세션 1건만 성공하고 대기 후 진입한 세션은 가용 재고 부족 예외로 롤백되어 초과 판매가 원천 차단된다.
+(3) 출발·도착 매장이 동일한 이송(\texttt{fromStoreId=toStoreId})이나 존재하지 않는 도착 매장(\texttt{toStoreId=999}) 이송 시 서비스 검증 및 \texttt{CHECK} 제약·\texttt{@Transactional} 롤백으로 부분 반영 없이 기존 상태가 보존된다.
+
+\subsection{UML 다이어그램}
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{usecase.png}{%
+    \includegraphics[width=0.95\linewidth]{usecase.png}%
+  }{%
+    \fbox{\parbox{0.92\linewidth}{\small
+      \textbf{[유스케이스 다이어그램 구조 요약]}\\[4pt]
+      $\bullet$ \textbf{고객(CUSTOMER):} 실시간 매장 재고 조회, 장바구니 재고 예약(\texttt{<<include>>} 가용 재고 행 잠금 검증), 반품 요청(\texttt{<<include>>} 반품 가능 수량 검증)\\[2pt]
+      $\bullet$ \textbf{매장 관리자(MANAGER):} 실시간 매장 재고 조회, 만료 예약 일괄 해제, 매장 간 재고 이동(\texttt{<<include>>} 행 잠금 검증), GIS 지도 관제 및 최단거리 이송, 3D 창고 관제, 반품 승인 및 재고 복구, 월별 매출 요약 조회, 패턴 기반 발주 추천 조회
+    }}%
+  }
+  \caption{유스케이스 다이어그램 (사용자--기능 관계)}
+  \label{fig:usecase}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{sequence.png}{%
+    \includegraphics[width=0.95\linewidth]{sequence.png}%
+  }{%
+    \fbox{\parbox{0.92\linewidth}{\small
+      \textbf{[트랜잭션 시퀀스 흐름 요약 (장바구니 예약 / 매장 간 이송 / 반품)]}\\[4pt]
+      1. \textbf{Web Dashboard} $\rightarrow$ \textbf{Controller} $\rightarrow$ \textbf{Service}: REST API 요청 전달\\
+      2. \textbf{Service} $\rightarrow$ \textbf{PostgreSQL}: \texttt{BEGIN} (\texttt{@Transactional}) 및 \texttt{SELECT ... FOR UPDATE} 행 잠금 획득\\
+      3. \textbf{[정상 조건 충족 시]} \texttt{UPDATE store\_inventory} + 이력 \texttt{INSERT} (\texttt{RETURNING}) $\rightarrow$ \texttt{COMMIT} $\rightarrow$ HTTP 200 JSON 반환\\
+      4. \textbf{[재고 부족 / 수량 초과 / 제약 위반 시]} 예외 발생 $\rightarrow$ 즉시 \texttt{ROLLBACK} $\rightarrow$ 오류 응답 (DB 변경 없음)
+    }}%
+  }
+  \caption{시퀀스 다이어그램 (트랜잭션 요청--행 잠금--커밋/롤백 흐름)}
+  \label{fig:sequence}
+\end{figure}
+
+% =====================================================================
+\section{데이터베이스 설계}
+
+\subsection{ERD}
+총 10개의 관계형 테이블로 구성된 StockGuard의 ERD는 그림~\ref{fig:erd}와 같으며, 원본 파일은 \texttt{docs/stockguard\_erd.pdf}로 함께 제출한다.
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{stockguard_erd.pdf}{%
+    \includegraphics[width=0.82\linewidth]{stockguard_erd.pdf}%
+  }{%
+    \IfFileExists{StockGuard_erd.pdf}{%
+      \includegraphics[width=0.82\linewidth]{StockGuard_erd.pdf}%
+    }{%
+      \figbox{ERD (docs/stockguard\_erd.pdf 참조 — 10개 테이블 PK/FK 관계)}%
+    }%
+  }
+  \caption{StockGuard 데이터베이스 ERD (10개 테이블)}
+  \label{fig:erd}
+\end{figure}
+
+\subsection{테이블 구성}
+\texttt{sql/schema.sql} 및 ERD에 정의된 10개 테이블의 컬럼, 데이터 타입, 제약조건은 아래와 같다.
+
+\begin{table}[htbp]
+\centering\small
+\caption{마스터 테이블 구성 (\texttt{users}, \texttt{stores}, \texttt{categories}, \texttt{products})}
+\begin{tabularx}{\linewidth}{l l l X}
+\toprule
+테이블.컬럼 & 타입 & 제약조건 & 설명 \\
+\midrule
+\texttt{users.user\_id} & BIGSERIAL & PK & 회원 고유 ID \\
+\texttt{users.email} & VARCHAR(100) & UNIQUE, NOT NULL & 로그인 이메일 \\
+\texttt{users.password\_hash} & VARCHAR(255) & NOT NULL & 비밀번호 해시값 \\
+\texttt{users.name / role / gender} & VARCHAR & NOT NULL, CHECK & 성명, 권한(\texttt{CUSTOMER/MANAGER}), 성별(\texttt{F/M/OTHER}) \\
+\texttt{users.birth\_date / created\_at} & DATE / TIMESTAMP & NOT NULL & 생년월일 및 가입 시각 \\
+\midrule
+\texttt{stores.store\_id} & BIGSERIAL & PK & 매장 고유 ID \\
+\texttt{stores.store\_name} & VARCHAR(100) & UNIQUE, NOT NULL & 매장명 (강남1호점, 중앙물류센터 등) \\
+\texttt{stores.region / address / phone} & VARCHAR & NOT NULL & 지역, 상세 주소, 연락처 \\
+\texttt{stores.latitude / longitude} & NUMERIC(9,6) & NOT NULL, CHECK & 위도(-90\textasciitilde 90), 경도(-180\textasciitilde 180) GIS 좌표 \\
+\texttt{stores.is\_active / created\_at} & BOOLEAN / TIMESTAMP & NOT NULL & 운영 여부 및 등록 시각 \\
+\midrule
+\texttt{categories.category\_id} & BIGSERIAL & PK & 카테고리 ID \\
+\texttt{categories.category\_name} & VARCHAR(50) & UNIQUE, NOT NULL & 카테고리명 (주류/음료, 생활용품 등) \\
+\texttt{categories.is\_periodic / description} & BOOLEAN / VARCHAR & NOT NULL / NULL 허용 & 주기적 구매 품목 여부 및 설명 \\
+\midrule
+\texttt{products.product\_id} & BIGSERIAL & PK & 상품 고유 ID \\
+\texttt{products.category\_id} & BIGINT & FK(\texttt{categories}), NOT NULL & 소속 카테고리 (\texttt{ON DELETE RESTRICT}) \\
+\texttt{products.product\_name} & VARCHAR(120) & NOT NULL & 상품명 \\
+\texttt{products.unit\_price} & NUMERIC(12,2) & NOT NULL, CHECK($\ge 0$) & 상품 판매 단가 \\
+\texttt{products.description / is\_active} & TEXT / BOOLEAN & NULL 허용 / NOT NULL & 상세 설명 및 판매 활성 여부 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{재고·이송·예약·주문·반품 테이블 구성 (6개 업무 테이블)}
+\begin{tabularx}{\linewidth}{l l l X}
+\toprule
+테이블.컬럼 & 타입 & 제약조건 & 설명 \\
+\midrule
+\texttt{store\_inventory.inventory\_id} & BIGSERIAL & PK & 재고 행 고유 ID \\
+\texttt{store\_inventory.store\_id, product\_id} & BIGINT & FK, UNIQUE, NOT NULL & 매장·상품 복합 유일 키 (\texttt{uq\_store\_product}) \\
+\texttt{store\_inventory.stock\_qty} & INTEGER & NOT NULL, CHECK($\ge 0$) & 총 보유 재고 수량 \\
+\texttt{store\_inventory.reserved\_qty} & INTEGER & NOT NULL, CHECK($\ge 0$) & 장바구니 예약 점유 수량 (\texttt{stock\_qty >= reserved\_qty}) \\
+\texttt{store\_inventory.safety\_stock / updated\_at} & INT / TIMESTAMP & NOT NULL, CHECK($\ge 0$) & 안전재고 기준 수량 및 최종 갱신 시각 \\
+\midrule
+\texttt{stock\_transfers.transfer\_id} & BIGSERIAL & PK & 매장 간 이동 이력 ID \\
+\texttt{stock\_transfers.from\_store\_id, to\_store\_id} & BIGINT & FK(\texttt{stores}), CHECK($\ne$) & 출발·도착 매장 ID (\texttt{chk\_different\_stores}) \\
+\texttt{stock\_transfers.product\_id, transfer\_qty} & BIGINT / INT & FK, NOT NULL, CHECK($> 0$) & 이동 상품 및 이동 수량 \\
+\texttt{stock\_transfers.status / memo} & VARCHAR & NOT NULL, CHECK / NULL & 상태(\texttt{PENDING/COMPLETED/FAILED}), 메모 \\
+\texttt{stock\_transfers.requested\_at / completed\_at} & TIMESTAMP & NOT NULL / NULL 허용 & 요청 시각 및 완료 시각 \\
+\midrule
+\texttt{cart\_reservations.reservation\_id} & BIGSERIAL & PK & 장바구니 예약 ID \\
+\texttt{cart\_reservations.user\_id, store\_id, product\_id} & BIGINT & FK, NOT NULL & 예약 회원(\texttt{CASCADE}), 매장, 상품 \\
+\texttt{cart\_reservations.reserved\_qty / status} & INT / VARCHAR & NOT NULL, CHECK & 예약 수량($>0$), 상태(\texttt{ACTIVE/ORDERED/EXPIRED/CANCELLED}) \\
+\texttt{cart\_reservations.expires\_at / created\_at} & TIMESTAMP & NOT NULL & 예약 만료 시각(TTL) 및 생성·수정 시각 \\
+\midrule
+\texttt{orders.order\_id} & BIGSERIAL & PK & 주문 번호 \\
+\texttt{orders.user\_id, store\_id} & BIGINT & FK, NOT NULL & 주문 회원 및 판매 매장 \\
+\texttt{orders.total\_amount / order\_status / ordered\_at} & NUMERIC / VARCHAR / TS & NOT NULL, CHECK & 총 결제액($\ge 0$), 상태(\texttt{PAID/PARTIAL\_RETURNED} 등), 주문시각 \\
+\midrule
+\texttt{order\_items.order\_item\_id} & BIGSERIAL & PK & 주문 상세 행 ID \\
+\texttt{order\_items.order\_id, product\_id} & BIGINT & FK, NOT NULL & 주문 헤더(\texttt{ON DELETE CASCADE}), 상품 \\
+\texttt{order\_items.quantity / unit\_price / line\_amount} & INT / NUMERIC & NOT NULL, CHECK & 수량($>0$), 주문 시점 단가($\ge 0$), 소계($\ge 0$) \\
+\midrule
+\texttt{returns.return\_id} & BIGSERIAL & PK & 반품 이력 ID \\
+\texttt{returns.order\_item\_id} & BIGINT & FK(\texttt{order\_items}), NOT NULL & 반품 대상 주문 상세 \\
+\texttt{returns.return\_qty / reason / return\_status} & INT / VARCHAR & NOT NULL, CHECK & 반품 수량($>0$), 사유, 상태(\texttt{REQUESTED/APPROVED/REJECTED}) \\
+\texttt{returns.processed\_at} & TIMESTAMP & NOT NULL & 반품 처리 시각 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{정규화}
+모든 테이블은 제3정규형(3NF)을 만족하도록 설계하였다.
+\begin{itemize}
+  \item \textbf{1NF 및 2NF 만족:} 모든 컬럼은 원자값만을 가지며 단일 대리키(\texttt{BIGSERIAL})를 기본키로 사용해 부분 함수 종속이 발생하지 않는다.
+  \item \textbf{3NF 만족 (이행적 종속 제거):} 상품 정보에서 \texttt{category\_name}, \texttt{is\_periodic}이 \texttt{category\_id}에 종속되므로 \texttt{categories} 테이블로 분리하였다. 또한 매장 기본 정보와 상품별 재고를 \texttt{stores}와 \texttt{store\_inventory}로 분리하고, 주문 헤더(\texttt{orders}), 주문 상세(\texttt{order\_items}), 부분 반품 이력(\texttt{returns})을 각각 독립 엔터티로 정규화하여 갱신 이상을 제거하였다.
+  \item \textbf{의도적 스냅샷 및 반정규화 관리:} 과거 주문 금액 보존을 위해 \texttt{order\_items.unit\_price}와 \texttt{orders.total\_amount}를 주문 시점 스냅샷으로 저장하며, 동시 예약 시 O(1) 행 잠금 검증을 위해 \texttt{store\_inventory.reserved\_qty}를 관리하되 트랜잭션과 \texttt{CHECK (stock\_qty >= reserved\_qty)} 제약으로 정합성을 강제한다.
+\end{itemize}
+
+\subsection{무결성 제약조건}
+핵심 업무 규칙을 응용 프로그램 검증에만 의존하지 않고 \texttt{sql/schema.sql}의 DB 제약조건으로 이중 방어하였다. 필수 업무 컬럼은 \texttt{NOT NULL}과 기본값(\texttt{DEFAULT})을 명시하고, 선택적 서술 컬럼(\texttt{description}, \texttt{memo}, \texttt{completed\_at})만 \texttt{NULL}을 허용하였다.
+
+\begin{Verbatim}
+CREATE TABLE store_inventory (
+    inventory_id BIGSERIAL PRIMARY KEY,
+    store_id     BIGINT    NOT NULL REFERENCES stores(store_id) ON DELETE RESTRICT,
+    product_id   BIGINT    NOT NULL REFERENCES products(product_id) ON DELETE RESTRICT,
+    stock_qty    INTEGER   NOT NULL DEFAULT 0 CHECK (stock_qty >= 0),
+    reserved_qty INTEGER   NOT NULL DEFAULT 0 CHECK (reserved_qty >= 0),
+    safety_stock INTEGER   NOT NULL DEFAULT 10 CHECK (safety_stock >= 0),
+    updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_store_product UNIQUE (store_id, product_id),
+    CONSTRAINT chk_stock_ge_reserved CHECK (stock_qty >= reserved_qty)
+);
+\end{Verbatim}
+
+% =====================================================================
+\section{질의와 인덱스}
+
+\subsection{기능--함수--질의 대응}
+\texttt{stockguard\_spec.xlsx}에 정의된 11개 기능, 11개 서비스 함수, 23개 SQL 질의의 대응 관계는 다음과 같다.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{l l l X}
+\toprule
+기능 & 함수 & 질의 & 설명 \\
+\midrule
+FEAT-01 & FUNC-01 & QRY-01 & 전체 또는 특정 매장의 실시간 총 재고·예약·가용 재고 조회 \\
+FEAT-02 & FUNC-02 & QRY-02\textasciitilde 04 & 재고 행 \texttt{FOR UPDATE} 잠금 후 예약 수량 증가 및 예약 이력 삽입 \\
+FEAT-03 & FUNC-03 & QRY-05\textasciitilde 06 & 만료된 \texttt{ACTIVE} 예약 \texttt{EXPIRED} 일괄 전환(\texttt{RETURNING}) 및 수량 복구 \\
+FEAT-04 & FUNC-04 & QRY-07\textasciitilde 10 & \texttt{store\_id} 오름차순 행 잠금, 출발 차감, 도착 증가, 이동 이력 저장 \\
+FEAT-05 & FUNC-05 & QRY-11\textasciitilde 15 & \texttt{order\_items} 잠금, 기 반품 합계 검증, 반품 승인·재고 복구·주문 상태 전이 \\
+FEAT-06 & FUNC-06 & QRY-16 & 5개 테이블 조인 및 \texttt{DATE\_TRUNC('month')} 월별 매출 집계 \\
+FEAT-07 & FUNC-07 & QRY-17 & CTE + \texttt{ROW\_NUMBER()} 기반 요일·성별 구매 패턴 분석 및 발주 추천 \\
+FEAT-08 & FUNC-08 & QRY-18 & 회원별 최근 90일 \texttt{PAID} 주문 이력 조회 및 \texttt{EXPLAIN} 성능 검증 \\
+FEAT-09 & FUNC-09 & QRY-19\textasciitilde 20 & \texttt{FILTER} 조건부 집계 기반 지도 매장 상태 및 부족 품목 상세 조회 \\
+FEAT-10 & FUNC-10 & QRY-21 & Haversine 위경도 거리 공식 기반 최단거리 여유 매장 및 권장 이송량 추천 \\
+FEAT-11 & FUNC-11 & QRY-22\textasciitilde 23 & 3D 창고 선반 배치용 매장 정보 및 상품별 재고 상태(\texttt{NORMAL/LOW}) 조회 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{주요 질의}
+핵심 분석 및 공간 계산 로직을 응용 프로그램 반복문이 아닌 PostgreSQL 단일 쿼리로 구현하였다.
+
+\begin{Verbatim}
+-- QRY-21: Haversine 위경도 공식 기반 최단거리 여유 매장 및 권장 이송량 추천
+SELECT src.store_id AS from_store_id, src.store_name AS from_store_name,
+       ((src_inv.stock_qty - src_inv.reserved_qty) - src_inv.safety_stock) AS surplus_qty,
+       LEAST(((src_inv.stock_qty - src_inv.reserved_qty) - src_inv.safety_stock),
+             GREATEST(1, dst_inv.safety_stock - (dst_inv.stock_qty - dst_inv.reserved_qty)))
+             AS recommended_transfer_qty,
+       ROUND((6371.0 * ACOS(LEAST(1.0::double precision, GREATEST(-1.0::double precision,
+           COS(RADIANS(dst.latitude::double precision)) * COS(RADIANS(src.latitude::double precision))
+           * COS(RADIANS(src.longitude::double precision) - RADIANS(dst.longitude::double precision))
+           + SIN(RADIANS(dst.latitude::double precision)) * SIN(RADIANS(src.latitude::double precision))
+       ))))::numeric, 2) AS distance_km
+FROM stores dst
+JOIN store_inventory dst_inv ON dst.store_id = dst_inv.store_id AND dst_inv.product_id = ?
+JOIN stores src ON src.store_id != dst.store_id AND src.is_active = TRUE
+JOIN store_inventory src_inv ON src.store_id = src_inv.store_id AND src_inv.product_id = ?
+WHERE dst.store_id = ? AND (src_inv.stock_qty - src_inv.reserved_qty) > src_inv.safety_stock
+ORDER BY distance_km ASC, surplus_qty DESC;
+\end{Verbatim}
+
+\begin{Verbatim}
+-- QRY-17: CTE + ROW_NUMBER() 윈도우 함수 기반 요일·성별 구매 패턴 발주 추천
+WITH pattern_stats AS (
+    SELECT o.store_id, oi.product_id, u.gender,
+           CAST(EXTRACT(DOW FROM o.ordered_at) AS INTEGER) AS day_of_week,
+           COUNT(*) AS purchase_events, SUM(oi.quantity) AS total_pattern_qty,
+           CEIL(SUM(oi.quantity)::numeric / GREATEST(1.0, ? / 7.0))::integer AS expected_weekly_demand
+    FROM orders o JOIN users u ON o.user_id = u.user_id JOIN order_items oi ON o.order_id = oi.order_id
+    WHERE o.order_status IN ('PAID', 'PARTIAL_RETURNED')
+      AND o.ordered_at >= CURRENT_TIMESTAMP - (? * INTERVAL '1 day')
+      AND (CAST(? AS INTEGER) IS NULL OR CAST(EXTRACT(DOW FROM o.ordered_at) AS INTEGER) = CAST(? AS INTEGER))
+    GROUP BY o.store_id, oi.product_id, u.gender, CAST(EXTRACT(DOW FROM o.ordered_at) AS INTEGER)
+), ranked_patterns AS (
+    SELECT ps.*, ROW_NUMBER() OVER (
+        PARTITION BY ps.store_id, ps.product_id ORDER BY ps.total_pattern_qty DESC, ps.purchase_events DESC
+    ) AS pattern_rank FROM pattern_stats ps
+)
+SELECT rp.store_id, s.store_name, p.product_name, rp.gender AS dominant_gender, rp.day_of_week,
+       GREATEST(0, GREATEST(si.safety_stock, rp.expected_weekly_demand) - (si.stock_qty - si.reserved_qty))
+       AS recommended_order_qty
+FROM ranked_patterns rp
+JOIN store_inventory si ON rp.store_id = si.store_id AND rp.product_id = si.product_id
+JOIN stores s ON rp.store_id = s.store_id JOIN products p ON rp.product_id = p.product_id
+WHERE rp.pattern_rank = 1
+  AND (si.stock_qty - si.reserved_qty) < GREATEST(si.safety_stock, rp.expected_weekly_demand)
+ORDER BY recommended_order_qty DESC;
+\end{Verbatim}
+
+\subsection{인덱스와 실행 계획}
+조회 빈도가 높은 필터·조인·정렬 패턴에 맞춰 6종의 인덱스를 \texttt{sql/schema.sql}에 정의하고 \texttt{sql/seed.sql} 적재 직후 \texttt{ANALYZE}로 통계 정보를 갱신하였다. 복합 인덱스에서는 동등 조건(\texttt{=}) 컬럼(\texttt{user\_id}, \texttt{order\_status}, \texttt{status})을 선행 배치하고, 범위·정렬 컬럼(\texttt{ordered\_at DESC}, \texttt{expires\_at})을 후행 배치하여 별도 정렬(Sort) 비용을 최소화하였다.
+
+\begin{Verbatim}
+CREATE INDEX IF NOT EXISTS idx_orders_user_status_ordered_at
+    ON orders (user_id, order_status, ordered_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_store_ordered_at ON orders (store_id, ordered_at DESC);
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items (order_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_product_id ON order_items (product_id);
+CREATE INDEX IF NOT EXISTS idx_cart_reservations_status_expires_at
+    ON cart_reservations (status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_store_inventory_product_id ON store_inventory (product_id);
+
+-- sql/explain_benchmark.sql (EXPLAIN (ANALYZE, BUFFERS) 검증 쿼리)
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT o.order_id, o.ordered_at, o.order_status, o.total_amount,
+       p.product_name, oi.quantity, oi.line_amount
+FROM orders o
+JOIN order_items oi ON o.order_id = oi.order_id
+JOIN products p ON oi.product_id = p.product_id
+WHERE o.user_id = 10 AND o.order_status = 'PAID'
+  AND o.ordered_at >= CURRENT_TIMESTAMP - INTERVAL '90 days'
+ORDER BY o.ordered_at DESC LIMIT 20 OFFSET 0;
+\end{Verbatim}
+
+인덱스 미적용 상태에서는 \texttt{orders}와 \texttt{order\_items} 전체 행을 읽는 \texttt{Seq Scan} 및 별도 \texttt{Sort} 노드가 발생하였으나, 복합 인덱스(\texttt{idx\_orders\_user\_status\_ordered\_at})와 FK 인덱스(\texttt{idx\_order\_items\_order\_id}) 적용 후에는 \texttt{Index Scan} 기반 Nested Loop 조인으로 전환되어 불필요한 블록 읽기(Shared Hit/Read)와 정렬 비용이 제거됨을 확인하였다.
+
+\subsection{SQL 인젝션 방지}
+백엔드의 모든 SQL 실행은 문자열 연결(\texttt{+})을 일절 사용하지 않고 Spring \texttt{JdbcTemplate}의 Prepared Statement 매개변수 바인딩(\texttt{?})으로 처리하였다. 예를 들어 \texttt{CartReservationService.reserve()}에서는 사용자 입력값을 SQL 리터럴이 아닌 바인딩 인자로 전달하므로, 악의적인 SQL 구문이 입력되더라도 단순 데이터 값으로만 해석되어 SQL 인젝션이 원천 차단된다.
+
+\begin{Verbatim}
+// CartReservationService.java - Prepared Statement 매개변수 바인딩 예시
+var rows = jdbcTemplate.queryForList(
+    "SELECT store_id, product_id, stock_qty, reserved_qty " +
+    "FROM store_inventory WHERE store_id = ? AND product_id = ? FOR UPDATE",
+    request.getStoreId(), request.getProductId()
+);
+\end{Verbatim}
+
+% =====================================================================
+\section{트랜잭션과 동시성}
+
+\subsection{트랜잭션 범위}
+재고 수량과 이력 테이블이 함께 변경되는 모든 쓰기 업무를 Spring \texttt{@Transactional} 단일 트랜잭션으로 묶었다.
+\begin{itemize}
+  \item \textbf{장바구니 예약(\texttt{QRY-02\textasciitilde 04}):} 재고 행 잠금 $\rightarrow$ 가용 재고 검증 $\rightarrow$ \texttt{reserved\_qty} 증가 $\rightarrow$ \texttt{cart\_reservations} 이력 삽입
+  \item \textbf{만료 예약 해제(\texttt{QRY-05\textasciitilde 06}):} 만료 대상 \texttt{UPDATE ... RETURNING} 상태 전환 $\rightarrow$ 반환된 행의 \texttt{reserved\_qty} 일괄 차감
+  \item \textbf{매장 간 재고 이송(\texttt{QRY-07\textasciitilde 10}):} 양 매장 행 잠금 $\rightarrow$ 출발 차감 $\rightarrow$ 도착 증가 $\rightarrow$ \texttt{stock\_transfers} 이력 기록
+  \item \textbf{반품 승인(\texttt{QRY-11\textasciitilde 15}):} 주문 상세 잠금 $\rightarrow$ 기 반품 수량 검증 $\rightarrow$ \texttt{returns} 삽입 $\rightarrow$ 원 매장 재고 복구 $\rightarrow$ \texttt{orders.order\_status} 갱신
+\end{itemize}
+
+\subsection{격리 수준}
+PostgreSQL의 기본 격리 수준인 \textbf{\texttt{READ COMMITTED}}를 채택하였다. \texttt{SERIALIZABLE}은 높은 동시성 환경에서 직렬화 실패에 따른 재시도 오버헤드가 크므로, 일반 조회는 읽기 전용 \texttt{READ COMMITTED}로 높은 처리량을 유지하고 경합이 발생하는 재고·주문 갱신 구간에만 명시적 비관적 행 잠금(\texttt{SELECT ... FOR UPDATE})을 결합하는 전략을 선택하였다.
+
+\subsection{갱신 손실 방지}
+동일 매장·상품에 여러 예약이나 이송 요청이 동시에 도착할 때 두 트랜잭션이 같은 초기 재고를 읽고 덮어쓰는 갱신 손실(Lost Update)을 막기 위해, 재고 갱신 직전에 반드시 \texttt{SELECT ... FOR UPDATE}로 대상 행에 배타 잠금을 획득한다. 선행 트랜잭션이 커밋되기 전까지 후행 트랜잭션은 대기하며, 잠금 획득 시점에 최신 커밋 값을 다시 읽어 가용 재고를 정확히 재검증한다.
+
+\subsection{교착 상태 처리}
+매장 간 재고 이송에서는 두 매장(출발·도착)의 \texttt{store\_inventory} 행을 동시에 잠가야 하므로, 트랜잭션 A(1$\rightarrow$2)와 트랜잭션 B(2$\rightarrow$1)가 서로 반대 순서로 잠금을 요청하면 교착 상태(Deadlock)가 발생할 수 있다. 이를 원천 예방하기 위해 \texttt{StockTransferService.transfer()}는 항상 \texttt{Math.min / Math.max} 및 \texttt{ORDER BY store\_id ASC FOR UPDATE}로 잠금 획득 순서를 \texttt{store\_id} 오름차순으로 고정하였다. 주문 생성(\texttt{OrderService}) 역시 상품 목록을 \texttt{productId} 오름차순으로 정렬한 뒤 순차 갱신하여 순환 대기를 차단하였다.
+
+\begin{Verbatim}
+// StockTransferService.java - 잠금 순서 고정(교착 상태 예방)
+int firstStoreId  = Math.min(request.getFromStoreId(), request.getToStoreId());
+int secondStoreId = Math.max(request.getFromStoreId(), request.getToStoreId());
+var lockedRows = jdbcTemplate.queryForList(
+    "SELECT store_id, product_id, stock_qty, reserved_qty " +
+    "FROM store_inventory WHERE product_id = ? AND store_id IN (?, ?) " +
+    "ORDER BY store_id ASC FOR UPDATE",
+    request.getProductId(), firstStoreId, secondStoreId
+);
+\end{Verbatim}
+
+\subsection{실패 시 롤백}
+모든 쓰기 서비스 메서드는 \texttt{@Transactional} 경계 안에서 실행되며, 업무 규칙 위반(\texttt{IllegalArgumentException}, \texttt{IllegalStateException})이나 DB 제약조건 위반(\texttt{DataAccessException}) 발생 시 Spring 트랜잭션 매니저가 즉시 PostgreSQL \texttt{ROLLBACK}을 수행한다. 따라서 출발 매장 차감 이후 도착 매장 처리나 이력 저장 중 오류가 발생하더라도 전체 작업이 취소되어 전 지점 재고 총합의 일관성이 유지된다.
+
+% =====================================================================
+\section{테스트 결과}
+
+\subsection{테스트 명세와 결과}
+\texttt{stockguard\_spec.xlsx}의 Test 시트에 정의된 9개 테스트 항목(\texttt{TEST-01}\textasciitilde\texttt{TEST-09})을 시연 및 API 검증으로 수행한 결과 9건 모두 통과하였다.
+
+\begin{center}
+\footnotesize
+\begin{tabularx}{\linewidth}{l l X X X c}
+\toprule
+ID & 요구사항 & 입력/절차 & 기대 결과 & 실제 결과 & 통과 \\
+\midrule
+TEST-01 & REQ-01\textasciitilde 03 & 매장별 조회, 예약 실행 후 만료 해제 & HTTP 200, 가용 감소 및 만료 후 원복 & 예약 ID 2 생성 및 가용 감소·원복 확인 & O \\
+TEST-02 & REQ-04 & 중앙물류센터(4)$\rightarrow$홍대2호점(2) 이송 & HTTP 200, \texttt{COMPLETED}, 합계 보존 & \texttt{COMPLETED} 응답 및 양 매장 동시 갱신 & O \\
+TEST-03 & REQ-05 & 주문 상세 부분 반품 승인 실행 & HTTP 200, \texttt{APPROVED}, 재고 복구 & 반품 승인 및 \texttt{PARTIAL\_RETURNED} 반영 & O \\
+TEST-04 & REQ-05, 08 & 초과 반품(999) 및 음수 예약(-3) & 예외 발생 및 전체 \texttt{ROLLBACK} & 예외로 즉시 차단, DB 행 변경 없음 & O \\
+TEST-05 & REQ-02, 08 & 가용 재고 1개에서 2세션 동시 예약 & 1건 성공(\texttt{ACTIVE}), 1건 롤백 & 1건 커밋, 1건 재고 부족 롤백 확인 & O \\
+TEST-06 & REQ-04, 08 & 동일 매장(1$\rightarrow$1) 및 미존재 매장(999) & \texttt{CHECK}/검증 차단 및 \texttt{ROLLBACK} & 오류 차단 및 출발 매장 재고 변동 없음 & O \\
+TEST-07 & REQ-06\textasciitilde 08 & 매출 요약, 요일 5 발주 추천, \texttt{EXPLAIN} & 집계·발주 출력 및 \texttt{Index Scan} & 월별 매출·금요일 발주 및 인덱스 스캔 확인 & O \\
+TEST-08 & REQ-09, 04 & 지도 경고 핀$\rightarrow$최단거리(12.99km) 이송 & 경로 추천 및 부족 품목 1건 감소 & 12.99km 추천, 부족 합계 9$\rightarrow$8건 감소 & O \\
+TEST-09 & REQ-10, 02 & 3D 창고 즉시 예약(5개) 및 긴급 보충 & 노란 박스 생성 및 초록 박스 복구 & 가용 120$\rightarrow$115 노란 박스, 보충 시 초록 복구 & O \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{시연 상황별 결과}
+
+\paragraph{정상 실행과 결과 검증}
+실시간 재고 탭에서 매장 ID 1, 2, 3 필터링 및 전체 4개 매장 조회를 확인하였다. 지도 관제 탭에서는 강남1호점의 \texttt{라거 맥주 500ml}(안전재고 30, 현재 25)에 대해 중앙물류센터(12.99km) 원클릭 긴급 이송 5개를 실행하여 부족 품목 합계가 9건에서 8건으로 줄어드는 것을 검증하였다. 3D 창고 탭에서는 \texttt{천연 탄산수 500ml} 5개 즉시 예약 시 가용 재고가 120에서 115로 줄며 노란 예약 박스가 쌓이고, 경고 상품 긴급 보충 시 초록 박스로 복구됨을 확인하였다. 재고 작업 탭의 예약·이송·반품 모두 HTTP 200 응답을 반환하였고, 매출 요약과 금요일(5) 발주 추천도 정상 출력되었다.
+
+\paragraph{동시 트랜잭션}
+동일 매장·상품에 두 클라이언트가 동시에 장바구니 예약을 호출하는 상황에서, \texttt{SELECT ... FOR UPDATE} 행 잠금을 먼저 잡은 트랜잭션만 \texttt{reserved\_qty}를 증가시키고 커밋하였으며, 후행 트랜잭션은 커밋된 최신 값을 읽은 뒤 가용 재고 부족 예외로 롤백되어 \texttt{stock\_qty >= reserved\_qty} 무결성이 유지되었다.
+
+\paragraph{잘못된 입력}
+예약 수량 음수(\texttt{reserveQty=-3}), 출발·도착 매장 동일(\texttt{fromStoreId=1, toStoreId=1}), 잔여 반품 수량 초과(\texttt{returnQty=999}) 요청 시 각각 \texttt{IllegalArgumentException} 및 \texttt{IllegalStateException}이 발생하며 DB 테이블에 어떠한 잘못된 값도 저장되지 않았다.
+
+\paragraph{실행 중 중단(롤백)}
+출발 매장 재고 차감 이후 존재하지 않는 도착 매장(\texttt{toStoreId=999}) 또는 제약조건 위반으로 트랜잭션이 중단될 때, \texttt{@Transactional} 롤백이 동작하여 출발 매장의 재고 차감 내역과 \texttt{stock\_transfers} 기록이 모두 원상 복구됨을 확인하였다.
+
+% =====================================================================
+\section{결론}
+본 프로젝트를 통해 PostgreSQL 16 기반 3NF 스키마 설계부터 비관적 행 잠금 트랜잭션, Haversine 공간 쿼리, 윈도우 함수 발주 추천, 복합 인덱스 6종 튜닝, 그리고 지도·3D 창고 관제 UI와 학교 실습 서버 배포(HikariCP 풀 크기 5 제한)까지 데이터베이스 응용 시스템의 전 주기를 구현·검증하였다.
+
+향후 개선할 점은 다음과 같다. 첫째, 현재는 관리자가 버튼으로 만료 예약을 일괄 해제하는 방식이나, Spring \texttt{@Scheduled} 기반 주기적 백그라운드 정리 작업으로 자동화할 수 있다. 둘째, 매장 좌표는 현재 시드 데이터로 등록되어 있으나, 신규 매장 등록 시 외부 지오코딩(Geocoding) API를 연동해 주소를 위경도로 자동 변환하도록 확장할 수 있다. 셋째, 현재 시연용 단일 대시보드 구조에 Spring Security 기반 JWT 인증·인가를 추가해 고객과 관리자 접근 권한을 엄격히 분리하면 실서비스 수준의 완성도를 갖출 수 있다.
+
+% =====================================================================
+\appendix
+\section{저장소와 시연 동영상}
+\begin{itemize}
+  \item 저장소: \url{https://github.com/Lee-junmin030102/stockguard}
+  \item 시연 동영상: \url{https://youtu.be/z54P17ZlH_4}
+\end{itemize}
+
+\end{document}
